@@ -1,0 +1,102 @@
+name: Pull request
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build, test, the lab-in-a-box
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Restore
+        run: dotnet restore DWIS.Blackboard.DevKit.slnx
+      - name: Build
+        run: dotnet build DWIS.Blackboard.DevKit.slnx -c Release --no-restore
+      - name: Test
+        # The unit tests; the lab tests are skipped here (no DWIS_REALTIME_ENDPOINT) and run below against the lab.
+        run: dotnet test DWIS.Blackboard.DevKit.slnx -c Release --no-build --report-trx --results-directory TestResults
+      - name: Build the image (not pushed)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          load: true
+          tags: digiwells/dwis.blackboard.mcp:pr-${{ github.run_number }}
+      - name: Scan the image
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: digiwells/dwis.blackboard.mcp:pr-${{ github.run_number }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Pull the images of the lab-in-a-box
+        # The edge tags pushed by the merge workflows of the Tests (Fuseki, the vocabulary), Semantic and RealTime
+        # repositories. Until the vocabulary image is on Docker Hub it is built from the Tests repository's main.
+        run: |
+          docker compose -f lab/compose.yaml pull fuseki semantic realtime
+          if ! docker compose -f lab/compose.yaml pull vocabulary; then
+            echo "::notice::digiwells/dwis.blackboard.vocabulary:edge is not on Docker Hub; building it from DWIS-Blackboard-Tests main."
+            git clone --depth 1 https://github.com/D-WIS/DWIS-Blackboard-Tests ../DWIS-Blackboard-Tests
+            docker build -f ../DWIS-Blackboard-Tests/vocabulary/Dockerfile -t digiwells/dwis.blackboard.vocabulary:edge ../DWIS-Blackboard-Tests
+          fi
+      - name: Start the lab-in-a-box (T-DEV-1: the lab starts)
+        run: ./lab/lab.sh up
+      - name: "T-DEV-1 and T-DEV-2: the server over stdio lists its tools, validates, injects and queries the SmartConnect manifest through the lab"
+        env:
+          DWIS_REALTIME_ENDPOINT: opc.tcp://127.0.0.1:48030
+          DWIS_SEMANTIC_API: http://127.0.0.1:8080/api/v1
+        run: dotnet test DWIS.Blackboard.DevKit.slnx -c Release --no-build --report-trx --results-directory TestResults/lab
+      - name: The image answers tools/list against the lab, over stdio as an assistant runs it
+        # Three protocol lines on its standard input (initialize, initialized, tools/list), the answer on its output.
+        run: |
+          (printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'; sleep 10) \
+            | timeout 90 docker run -i --rm --network dwis-lab_default -e BLACKBOARD_URL=opc.tcp://realtime:48030 -e DWIS_SEMANTIC_API=http://semantic:8080/api/v1 digiwells/dwis.blackboard.mcp:pr-${{ github.run_number }} > tools-list.json 2> image.log || true
+          grep '"validate_manifest"' tools-list.json > /dev/null || { echo "the image did not list validate_manifest"; cat tools-list.json; cat image.log; exit 1; }
+          echo "the image lists its tools"
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results
+          path: TestResults
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Lab logs on failure
+        if: failure()
+        run: |
+          docker compose -f lab/compose.yaml ps
+          docker compose -f lab/compose.yaml logs --no-log-prefix --tail 60 vocabulary
+          docker compose -f lab/compose.yaml logs --no-log-prefix --tail 80 semantic
+          docker compose -f lab/compose.yaml logs --no-log-prefix --tail 80 realtime
+      - name: Stop the lab
+        if: always()
+        run: ./lab/lab.sh down
+
+  scan:
+    name: Trivy filesystem scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scan dependencies and configuration
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"

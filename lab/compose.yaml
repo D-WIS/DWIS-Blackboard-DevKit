@@ -1,0 +1,88 @@
+# The lab-in-a-box (Appendix I.2 of the design, DevKit issue 1): a whole DWIS Blackboard Rig Edition on one machine
+# from the published images, the lab security profile (no certificates, no users: specification 7, decision D-69),
+# the vocabulary loaded. What the MCP server targets by default and what the DevKit's tests run against.
+#
+#   lab/lab.sh up        pull nothing, start, wait until the real-time process answers (docker compose up -d underneath)
+#   lab/lab.sh down      stop and remove, volumes included
+#
+# Published on this machine only: 48030 (the OPC UA endpoint, opc.tcp://localhost:48030: what every client and the MCP
+# server connect to), 8080 and 8081 (the semantic service's HTTP API and gRPC service, for inspection and for
+# validate_manifest), 3030 (Fuseki, for inspection). The images are the edge tags of the four repositories
+# (FUSEKI_TAG, VOCABULARY_TAG, SEMANTIC_TAG, REALTIME_TAG override them); the stack and its services are the same as
+# compose/compose.yaml of DWIS-Blackboard-Tests, which carries the comments on every setting.
+
+name: dwis-lab
+
+services:
+  fuseki:
+    image: digiwells/dwis.blackboard.fuseki:${FUSEKI_TAG:-edge}
+    environment:
+      JAVA_OPTIONS: -Xmx2g -Xms512m
+    ports:
+      - "127.0.0.1:3030:3030"
+    volumes:
+      - fuseki-databases:/fuseki/databases
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3030/$$/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+    restart: unless-stopped
+
+  vocabulary:
+    # One shot: the vocabulary image of DWIS-Blackboard-Tests loads the pinned vocabulary, the shapes, their closure and
+    # the unit and quantity individuals into the store, checks them, and copies the validation policy into the config
+    # volume the semantic service reads.
+    image: digiwells/dwis.blackboard.vocabulary:${VOCABULARY_TAG:-edge}
+    depends_on:
+      fuseki:
+        condition: service_healthy
+    environment:
+      FUSEKI_URL: http://fuseki:3030
+      VOCABULARY_VERSION: ${VOCABULARY_VERSION:-2026-10-14}
+      POLICY_DIR: /config
+    volumes:
+      - config:/config
+    restart: "no"
+
+  semantic:
+    image: digiwells/dwis.blackboard.semantic:${SEMANTIC_TAG:-edge}
+    depends_on:
+      fuseki:
+        condition: service_healthy
+      vocabulary:
+        condition: service_completed_successfully
+    environment:
+      DWIS_PROFILE: lab
+      DWIS__Store__BaseUrl: http://fuseki:3030/
+      DWIS__Vocabulary__Version: ${VOCABULARY_VERSION:-2026-10-14}
+      DWIS__Validation__PolicyFile: /config/validation-policy.json
+    volumes:
+      - config:/config:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+    restart: unless-stopped
+
+  realtime:
+    # The host name is fixed: the application certificate kept in the realtime-pki volume names the host it was made on.
+    image: digiwells/dwis.blackboard.realtime:${REALTIME_TAG:-edge}
+    hostname: realtime
+    depends_on:
+      semantic:
+        condition: service_started
+    environment:
+      DWIS_PROFILE: lab
+      DWIS__RealTime__SemanticAddress: http://semantic:8081
+      DWIS__RealTime__EndpointUrl: opc.tcp://localhost:48030
+    ports:
+      - "127.0.0.1:48030:48030"
+    volumes:
+      - realtime-pki:/app/pki
+    restart: unless-stopped
+
+volumes:
+  fuseki-databases:
+  realtime-pki:
+  config:
