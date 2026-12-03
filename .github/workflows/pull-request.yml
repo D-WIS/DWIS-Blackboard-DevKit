@@ -50,7 +50,7 @@ jobs:
             git clone --depth 1 https://github.com/D-WIS/DWIS-Blackboard-Tests ../DWIS-Blackboard-Tests
             docker build -f ../DWIS-Blackboard-Tests/vocabulary/Dockerfile -t digiwells/dwis.blackboard.vocabulary:edge ../DWIS-Blackboard-Tests
           fi
-      - name: Start the lab-in-a-box (T-DEV-1: the lab starts)
+      - name: "Start the lab-in-a-box (T-DEV-1: the lab starts)"
         run: ./lab/lab.sh up
       - name: "T-DEV-1 and T-DEV-2: the server over stdio lists its tools, validates, injects and queries the SmartConnect manifest through the lab"
         env:
