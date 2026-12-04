@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Description>The DWIS Blackboard MCP server: validate and inject manifests, query, find signals, over OPC UA through the unchanged C# client (Appendix I of the design, decision D-38).</Description>
+    <AssemblyName>DWIS.DevKit.Mcp</AssemblyName>
+    <RootNamespace>DWIS.DevKit.Mcp</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ModelContextProtocol" />
+    <!-- The client's own content files (its configuration file with stores under the machine's common data) are left out:
+         the one below names this server and keeps the stores under the user's local data, writable everywhere. -->
+    <PackageReference Include="DWIS.Client.ReferenceImplementation.OPCFoundation" ExcludeAssets="contentFiles" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The OPC UA application configuration the C# client 2.2.x loads at start (config/Quickstarts.ReferenceClient.Config.xml
+         under the current folder, else next to the executable). -->
+    <Content Include="config/Quickstarts.ReferenceClient.Config.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="DWIS.DevKit.Mcp.Tests" />
+  </ItemGroup>
+
+</Project>

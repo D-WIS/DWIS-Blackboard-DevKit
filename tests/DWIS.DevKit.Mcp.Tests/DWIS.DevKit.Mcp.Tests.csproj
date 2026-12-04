@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/DWIS.DevKit.Mcp/DWIS.DevKit.Mcp.csproj" />
+    <!-- The MCP client of the SDK: the lab tests start the server over stdio and call its tools as an assistant does. -->
+    <PackageReference Include="ModelContextProtocol" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The SmartConnect manifest of the Tests repository (fixtures/manifests), the example the DevKit ships. -->
+    <Content Include="../../examples/manifests/smartconnect.manifest.json" Link="examples/manifests/smartconnect.manifest.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

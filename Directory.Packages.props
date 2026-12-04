@@ -1,0 +1,27 @@
+<Project>
+
+  <!-- Central package versions (one place to bump; Dependabot edits this file). -->
+
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>false</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The official MCP C# SDK: the server, its hosting and the stdio transport; the client for the tests (Appendix I, decision D-38). -->
+    <PackageVersion Include="ModelContextProtocol" Version="2.4.0" />
+    <!-- The unchanged C# client from nuget.org, the one the applications use (R-BC-1): the server reaches the Blackboard
+         through it over OPC UA. 2.2.56 until the credentials release 2.2.57 is published (decision D-75). -->
+    <PackageVersion Include="DWIS.Client.ReferenceImplementation.OPCFoundation" Version="2.2.56" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Tests: xUnit v3 on the Microsoft Testing Platform, FluentAssertions 7 (Appendix G). -->
+    <PackageVersion Include="xunit.v3" Version="4.0.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="Microsoft.Testing.Extensions.TrxReport" Version="2.5.3" />
+    <PackageVersion Include="FluentAssertions" Version="7.2.2" />
+  </ItemGroup>
+
+</Project>

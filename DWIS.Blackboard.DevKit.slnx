@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DWIS.DevKit.Mcp/DWIS.DevKit.Mcp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DWIS.DevKit.Mcp.Tests/DWIS.DevKit.Mcp.Tests.csproj" />
+  </Folder>
+</Solution>
