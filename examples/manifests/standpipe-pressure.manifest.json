@@ -1,0 +1,65 @@
+{
+  "ManifestName": "Standpipe pressure example",
+  "Provider": {
+    "Name": "DevKitExample",
+    "Company": "D-WIS"
+  },
+  "InjectionInformation": {
+    "ServerName": null,
+    "EndPointURL": null,
+    "PublishingIntervalInMS": 0.0,
+    "InjectedVariablesNamespaceAlias": "Variables",
+    "InjectedNodesNamespaceAlias": "Nodes",
+    "ProvidedVariablesNamespaceAlias": "ProvidedVariables",
+    "InjectedVocabularyNamespaceAlias": "Vocabulary"
+  },
+  "InjectedVariables": [],
+  "InjectedNodes": [
+    {
+      "TypeDictionaryURI": "SPP",
+      "BrowseName": "standpipePressure#01",
+      "UniqueName": "standpipePressure#01",
+      "DisplayName": "standpipePressure#01",
+      "Fields": null
+    },
+    {
+      "TypeDictionaryURI": "MudStandpipe",
+      "BrowseName": "standpipe",
+      "UniqueName": "standpipe",
+      "DisplayName": "standpipe",
+      "Fields": null
+    }
+  ],
+  "InjectedReferences": [
+    {
+      "Subject": { "NameSpace": "Nodes", "ID": "standpipePressure#01" },
+      "VerbURI": "http://ddhub.no/HasDynamicValue",
+      "Object": { "NameSpace": "ProvidedVariables", "ID": "standpipePressure" }
+    },
+    {
+      "Subject": { "NameSpace": "Nodes", "ID": "standpipePressure#01" },
+      "VerbURI": "http://ddhub.no/IsOfMeasurableQuantity",
+      "Object": { "NameSpace": "http://ddhub.no/UnitAndQuantity/", "ID": "PressureDrillingQuantity" }
+    },
+    {
+      "Subject": { "NameSpace": "Nodes", "ID": "standpipePressure#01" },
+      "VerbURI": "http://ddhub.no/IsLocatedAtEquipment",
+      "Object": { "NameSpace": "Nodes", "ID": "standpipe" }
+    },
+    {
+      "Subject": { "NameSpace": "ProvidedVariables", "ID": "standpipePressure" },
+      "VerbURI": "http://ddhub.no/HasUnitOfMeasure",
+      "Object": { "NameSpace": "http://ddhub.no/UnitAndQuantity/", "ID": "Bar" }
+    }
+  ],
+  "ProvidedVariables": [
+    {
+      "VariableID": "standpipePressure",
+      "Rank": 0,
+      "Dimensions": null,
+      "DataType": "double",
+      "InitialValue": ""
+    }
+  ],
+  "InjectedVocabulary": null
+}

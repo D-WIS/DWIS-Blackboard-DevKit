@@ -23,7 +23,7 @@ jobs:
       - name: Build
         run: dotnet build DWIS.Blackboard.DevKit.slnx -c Release --no-restore
       - name: Test
-        # The unit tests; the lab tests are skipped here (no DWIS_REALTIME_ENDPOINT) and run below against the lab.
+        # The unit tests and the static half of T-DEV-3 (the skills load, their links resolve); the lab tests are skipped here (no DWIS_REALTIME_ENDPOINT) and run below against the lab.
         run: dotnet test DWIS.Blackboard.DevKit.slnx -c Release --no-build --report-trx --results-directory TestResults
       - name: Build the image (not pushed)
         uses: docker/build-push-action@v7
@@ -52,7 +52,7 @@ jobs:
           fi
       - name: "Start the lab-in-a-box (T-DEV-1: the lab starts)"
         run: ./lab/lab.sh up
-      - name: "T-DEV-1 and T-DEV-2: the server over stdio lists its tools, validates, injects and queries the SmartConnect manifest through the lab"
+      - name: "T-DEV-1 to T-DEV-3: the server over stdio lists its tools, validates, injects and queries the example manifests through the lab, searches the vocabulary, answers the cookbook"
         env:
           DWIS_REALTIME_ENDPOINT: opc.tcp://127.0.0.1:48030
           DWIS_SEMANTIC_API: http://127.0.0.1:8080/api/v1

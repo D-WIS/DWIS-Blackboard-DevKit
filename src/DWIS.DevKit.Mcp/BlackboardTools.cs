@@ -7,10 +7,11 @@ using ModelContextProtocol.Server;
 namespace DWIS.DevKit.Mcp;
 
 /// <summary>
-/// The four tools of milestone 5 (Appendix I.3, DevKit issue 1): <c>validate_manifest</c> through the semantic
-/// service's API, <c>inject_manifest</c>, <c>query</c> and <c>find_signals</c> through OPC UA, so that they exercise
-/// exactly what the applications use (decision D-38). Every tool answers JSON text; a failure the assistant can act
-/// on (no lab, not a manifest, a bad query) is <c>{"error": "…"}</c> with the reason, not an exception.
+/// The five tools of milestone 5 (Appendix I.3, DevKit issues 1 and 2): <c>validate_manifest</c> and
+/// <c>vocabulary_search</c> through the semantic service's API, <c>inject_manifest</c>, <c>query</c> and
+/// <c>find_signals</c> through OPC UA, so that they exercise exactly what the applications use (decision D-38).
+/// Every tool answers JSON text; a failure the assistant can act on (no lab, not a manifest, a bad query) is
+/// <c>{"error": "…"}</c> with the reason, not an exception.
 /// </summary>
 [McpServerToolType]
 internal sealed class BlackboardTools
@@ -132,6 +133,60 @@ internal sealed class BlackboardTools
         }
 
         return RunQuery(blackboard, sparql, echo: sparql);
+    }
+
+    [McpServerTool(Name = "vocabulary_search"), Description("Looks up the DWIS vocabulary of the Blackboard (the version its semantic service validates against): classes (prototypes such as SPP, equipment such as MudStandpipe, data point kinds), verbs (HasDynamicValue, IsOfMeasurableQuantity), attributes, and the unit and quantity individuals a manifest names (uq:Bar, uq:PressureDrillingQuantity). Every word given must appear in the name or the definition; an exact name comes first. Each term comes with its IRI, kind, definition, every ancestor (parents), and for verbs and attributes the domain and range. Use it to find the right class or verb before writing a manifest or a query, or to see what a name means.")]
+    public static async Task<string> VocabularySearch(
+        SemanticApi api,
+        [Description("One or a few words: a name (SPP), part of a name (pressure), or a word of the definition (standpipe). Case does not matter.")] string query,
+        [Description("Limit to one kind: class, verb, attribute or individual (units and quantities). Empty for all.")] string? kind = null,
+        [Description("How many terms at most (default 20).")] int limit = 20,
+        CancellationToken cancellationToken = default)
+    {
+        string sparql;
+        try
+        {
+            sparql = DWIS.DevKit.Mcp.VocabularySearch.Build(query, kind, limit);
+        }
+        catch (ArgumentException e)
+        {
+            return Error(e.Message);
+        }
+
+        try
+        {
+            var (status, body) = await api.SparqlAsync(sparql, cancellationToken).ConfigureAwait(false);
+            if (status != 200)
+            {
+                return Error($"The semantic service answered {status}: {body}");
+            }
+
+            var (terms, more) = DWIS.DevKit.Mcp.VocabularySearch.Read(body, limit);
+            return JsonSerializer.Serialize(new
+            {
+                query,
+                count = terms.Count,
+                more,
+                terms = terms.Select(t => new
+                {
+                    name = DWIS.DevKit.Mcp.VocabularySearch.Compact(t.Iri),
+                    iri = t.Iri,
+                    kind = t.Kind,
+                    definition = t.Definition,
+                    parents = t.Parents,
+                    domain = t.Domain.Length > 0 ? t.Domain : null,
+                    range = t.Range.Length > 0 ? t.Range : null,
+                }),
+            }, Json);
+        }
+        catch (HttpRequestException e)
+        {
+            return Error($"The semantic service at {api.BaseAddress} did not answer: {e.Message}. Is the lab-in-a-box up (lab/lab.sh up)? DWIS_SEMANTIC_API names its address.");
+        }
+        catch (TaskCanceledException)
+        {
+            return Error($"The semantic service at {api.BaseAddress} did not answer in time.");
+        }
     }
 
     private static string RunQuery(Blackboard blackboard, string sparql, string? echo)
