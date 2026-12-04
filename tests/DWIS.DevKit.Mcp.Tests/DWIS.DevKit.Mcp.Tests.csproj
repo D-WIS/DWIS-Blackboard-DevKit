@@ -7,8 +7,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The SmartConnect manifest of the Tests repository (fixtures/manifests), the example the DevKit ships. -->
-    <Content Include="../../examples/manifests/smartconnect.manifest.json" Link="examples/manifests/smartconnect.manifest.json" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The examples the DevKit ships: the SmartConnect manifest of the Tests repository (fixtures/manifests) and the
+         minimal standpipe pressure manifest of the dwis-manifest skill. -->
+    <Content Include="../../examples/manifests/*.json" Link="examples/manifests/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The skills, for T-DEV-3 (each loads, its references resolve). -->
+    <Content Include="../../skills/**/*" Link="skills/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
