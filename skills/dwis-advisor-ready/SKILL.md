@@ -56,7 +56,7 @@ publishes the mean of the standpipe pressures it receives, with its validity fla
   query to learn of inputs that appear or go while the application runs.
 - Do not poll the diff variable or the signals yourself: the client subscribes (`Subscribe`, `RegisterQuery`)
   and calls back; the data subscription's intervals are set with `ConfigureDataSubscription`.
-- The lab profile needs no credentials. The production profile (client 2.2.57, not yet published) takes
+- The lab profile needs no credentials. The production profile (the client's credentials branch, not yet released; 2.2.56 and 2.2.57 connect anonymously) takes
   them from `BLACKBOARD_USER`, `BLACKBOARD_PASSWORD_FILE`, `BLACKBOARD_CERTIFICATE`, `BLACKBOARD_CERTIFICATE_KEY`
   and `BLACKBOARD_TRUST`; write the code so that nothing changes but the environment.
 - A CONFIG file of the DDBot toolkit (its `model-dwis-config` skill, [DWIS.DDBot-toolkit](https://github.com/D-WIS/DWIS.DDBot-toolkit))

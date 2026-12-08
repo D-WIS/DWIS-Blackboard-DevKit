@@ -1,7 +1,7 @@
 {
   "name": "dwis-blackboard",
   "displayName": "DWIS Blackboard",
-  "version": "1.0.0-edge",
+  "version": "1.0.0-alpha.1",
   "description": "The DWIS Blackboard Rig Edition developer kit: the skills (writing and checking a manifest, finding signals and querying, making an application Blackboard-ready with the C# client, implementing a client in another language) and the MCP server that validates and injects manifests, queries the Blackboard and watches a registered query, reads and writes signal values, searches the vocabulary and runs the conformance suite, against the lab-in-a-box by default.",
   "author": {
     "name": "D-WIS",
@@ -19,7 +19,7 @@
         "--network", "${DWIS_LAB_NETWORK:-dwis-lab_default}",
         "-e", "BLACKBOARD_URL=${BLACKBOARD_URL:-opc.tcp://realtime:48030}",
         "-e", "DWIS_SEMANTIC_API=${DWIS_SEMANTIC_API:-http://semantic:8080/api/v1}",
-        "${DWIS_MCP_IMAGE:-digiwells/dwis.blackboard.mcp:edge}"
+        "${DWIS_MCP_IMAGE:-digiwells/dwis.blackboard.mcp:1.0.0-alpha.1}"
       ]
     }
   }

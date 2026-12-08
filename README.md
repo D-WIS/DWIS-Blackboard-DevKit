@@ -15,7 +15,7 @@ claude plugin marketplace add D-WIS/DWIS-Blackboard-DevKit
 claude plugin install dwis-blackboard@dwis-blackboard-devkit
 ```
 
-The server then runs from its image against the lab-in-a-box of this machine (`docker run` on the lab's network, so Docker and `lab/lab.sh up` are needed). Four environment variables, read when Claude Code starts, point it elsewhere: `DWIS_MCP_IMAGE` (the image, `digiwells/dwis.blackboard.mcp:edge`), `DWIS_LAB_NETWORK` (`dwis-lab_default`), `BLACKBOARD_URL` (`opc.tcp://realtime:48030`, the Blackboard as seen from that network) and `DWIS_SEMANTIC_API` (`http://semantic:8080/api/v1`). Without Docker, the tool package does the same from this machine: `dotnet tool install -g DWIS.DevKit.Mcp --prerelease`, then `claude mcp add dwis-blackboard -- dwis-blackboard-mcp`, and disable the plugin's own server. Other agents read the skills file by file: copy or link the `skills/` folders (below).
+The server then runs from its image against the lab-in-a-box of this machine (`docker run` on the lab's network, so Docker and `lab/lab.sh up` are needed). Four environment variables, read when Claude Code starts, point it elsewhere: `DWIS_MCP_IMAGE` (the image, `digiwells/dwis.blackboard.mcp:1.0.0-alpha.1`, the version of the plugin; `edge` for the last merge), `DWIS_LAB_NETWORK` (`dwis-lab_default`), `BLACKBOARD_URL` (`opc.tcp://realtime:48030`, the Blackboard as seen from that network) and `DWIS_SEMANTIC_API` (`http://semantic:8080/api/v1`). Without Docker, the tool package does the same from this machine: `dotnet tool install -g DWIS.DevKit.Mcp --prerelease`, then `claude mcp add dwis-blackboard -- dwis-blackboard-mcp`, and disable the plugin's own server. Other agents read the skills file by file: copy or link the `skills/` folders (below).
 
 ## Layout
 
@@ -57,7 +57,7 @@ An MCP server is a program an assistant starts and talks to over its standard in
 
 A manifest argument is the JSON text or the path of a file holding it. A failure the assistant can act on (no lab running, not a manifest, a malformed query) comes back as `{"error": "…"}` with the reason.
 
-A registered query lives as long as the server's OPC UA session: the diffs it misses while nobody watches wait in the server, up to the next `watch_query`. `write_values` is for the lab: it refuses when `BLACKBOARD_USER` or `BLACKBOARD_CERTIFICATE` is set (the client 2.2.57 of D-74), since a Blackboard with users lets each provider's own application write its variables.
+A registered query lives as long as the server's OPC UA session: the diffs it misses while nobody watches wait in the server, up to the next `watch_query`. `write_values` is for the lab: it refuses when `BLACKBOARD_USER` or `BLACKBOARD_CERTIFICATE` is set (the variables of the client's credentials branch, D-74, not yet released), since a Blackboard with users lets each provider's own application write its variables.
 
 Environment variables say where the Blackboard is and how the conformance suite runs; the defaults are the lab-in-a-box on this machine:
 
@@ -71,7 +71,7 @@ Environment variables say where the Blackboard is and how the conformance suite 
 | `DWIS_LAB_NETWORK` | `dwis-lab_default` | the Docker network the suite's container joins |
 | `DWIS_CONFORMANCE_ENDPOINT` | unset | the endpoint `run_conformance` checks when the call names none; else `BLACKBOARD_URL`, which through `docker` becomes `opc.tcp://realtime:48030` when it is this machine's localhost |
 
-The C# client loads its OPC UA application configuration from `config/Quickstarts.ReferenceClient.Config.xml` next to the server; the one shipped keeps the certificate stores under the user's local application data. With the lab profile no certificate or user is needed; a Blackboard in the production profile needs the client release 2.2.57 (decision D-75 of the design), not published yet.
+The C# client loads its OPC UA application configuration from `config/Quickstarts.ReferenceClient.Config.xml` next to the server; the one shipped keeps the certificate stores under the user's local application data. With the lab profile no certificate or user is needed; a Blackboard in the production profile needs the client release the credentials branch of the client (decision D-75 of the design), not released yet; the published 2.2.56 and 2.2.57 connect anonymously.
 
 ### Running it from an assistant
 

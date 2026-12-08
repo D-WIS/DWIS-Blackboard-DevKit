@@ -122,7 +122,7 @@ internal sealed class Advisor(string endpoint, string prototype, string provider
     public void Dispose() => _client?.Dispose();
 
     // 1. connect: the client opens the session in its constructor; anonymous, no security, on the lab profile.
-    // On a production Blackboard the client 2.2.57 takes the credentials from BLACKBOARD_USER, BLACKBOARD_PASSWORD_FILE,
+    // On a production Blackboard the client's credentials branch (not yet released) takes the credentials from BLACKBOARD_USER, BLACKBOARD_PASSWORD_FILE,
     // BLACKBOARD_CERTIFICATE, BLACKBOARD_CERTIFICATE_KEY and BLACKBOARD_TRUST (Appendix E.3 of the design).
     private bool Connect()
     {

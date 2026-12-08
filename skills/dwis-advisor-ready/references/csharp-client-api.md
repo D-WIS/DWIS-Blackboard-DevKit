@@ -1,6 +1,6 @@
 # The C# client API
 
-`DWIS.Client.ReferenceImplementation.OPCFoundation` 2.2.56 on nuget.org ([DWIS-Blackboard-Clients](https://github.com/D-WIS/DWIS-Blackboard-Clients)),
+`DWIS.Client.ReferenceImplementation.OPCFoundation` 2.2.56 on nuget.org (2.2.57 of 8 December 2026 differs only in the subscription callback, below) ([DWIS-Blackboard-Clients](https://github.com/D-WIS/DWIS-Blackboard-Clients)),
 class `DWISClientOPCF` (interface `IOPCUADWISClient`), the DTOs in `DWIS.API.DTO`. What each call does and
 what it does not check; the lifecycle reference says when to call what.
 
@@ -9,7 +9,7 @@ what it does not check; the lifecycle reference says when to call what.
 | `new DWISClientOPCF(IDWISClientConfiguration, ILogger?)` | opens the session (endpoint `ServerAddress`, overridden by `BLACKBOARD_URL`) | | no exception when the server is down: check `Connected` |
 | `Connected` | the session is open | bool | check before every call that matters |
 | `Inject(ManifestFile)` | `DDHubServer.Inject` | `ManifestInjectionResult` (`Success`, `ProvidedVariablesNamespace`, `ProvidedVariables` mapping id to node) or null | throws `ServiceResultException` on a refusal (`BadInvalidArgument`, `BadUserAccessDenied`); remembers the mapping for `UpdateProvidedVariables` |
-| `Update(ManifestFile)`, `Delete(ManifestFile)` | | | `NotImplementedException` in 2.2.56 (2.2.57 adds them); the Rig Edition's methods work, through another client or the MCP server |
+| `Update(ManifestFile)`, `Delete(ManifestFile)` | | | `NotImplementedException` in 2.2.56 and 2.2.57 (the credentials branch adds them); the Rig Edition's methods work, through another client or the MCP server |
 | `GetQueryResult(sparql)` | `DDHubServer.ResolveQuery` | `QueryResult` (`VariablesHeader`, `Results` rows of `NodeIdentifier`) or null | the header is upper-cased by the server; `SELECT` named variables |
 | `RegisterQuery(sparql, callback)` | `DDHubServer.RegisterQuery` plus a subscription to the diff variable | `(initialDiffJson, queryNodeId)` | the callback gets a `QueryResultsDiff` (`Added`, `Removed` rows) per change; the same text registered again adds the callback; empty strings when not connected |
 | `UnregisterQuery(sparql, callback?)` | removes the callback, releases the query on the last | bool | |
@@ -29,11 +29,11 @@ Node ids: a provided variable of provider `P` with id `v` is `s=P.v` in the name
 (characters an IRI cannot carry become `_`); its flag is `s=P.v_validitySignal` in the same namespace. A
 query answers nodes as (namespace URI, id); `GetNameSpaceIndex` turns the URI into the session's index.
 
-Credentials (client 2.2.57, parked until its release; decision D-74): `IDWISClientSecurity` on the
+Credentials (the client's credentials branch, built and parked until its release under a version after 2.2.57, decisions D-74 and D-75): `IDWISClientSecurity` on the
 configuration, or the environment: `BLACKBOARD_SECURITY` (`None`, `Sign`, `SignAndEncrypt`),
 `BLACKBOARD_USER` and `BLACKBOARD_PASSWORD` or `BLACKBOARD_PASSWORD_FILE`, `BLACKBOARD_CERTIFICATE` and
 `BLACKBOARD_CERTIFICATE_KEY` (a PEM pair, the client's application URI in it), `BLACKBOARD_TRUST` (the
-server's certificate). With nothing set the client behaves as 2.2.56: the unsecured endpoint, anonymous.
+server's certificate). With nothing set the client behaves as the published 2.2.56 and 2.2.57: the unsecured endpoint, anonymous.
 
 The DevKit's MCP server does the same calls from an assistant (`inject_manifest`, `query`, `register_query`,
 `watch_query`, `read_values`, `write_values`): what works there works in the application.
