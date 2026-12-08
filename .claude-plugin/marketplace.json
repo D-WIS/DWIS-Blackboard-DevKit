@@ -9,7 +9,7 @@
     {
       "name": "dwis-blackboard",
       "source": "./",
-      "description": "The skills (dwis-manifest, dwis-query) and the MCP server (validate_manifest, inject_manifest, query, find_signals, vocabulary_search) of the DWIS Blackboard Rig Edition, the server run from its image against the lab-in-a-box by default.",
+      "description": "The four skills (dwis-manifest, dwis-query, dwis-advisor-ready, dwis-client-implementation) and the MCP server with its ten tools (validate and inject manifests, query and find signals, search the vocabulary, register and watch a query, read and write values, run the conformance suite) of the DWIS Blackboard Rig Edition, the server run from its image against the lab-in-a-box by default.",
       "category": "development",
       "tags": ["dwis", "blackboard", "drilling", "opc-ua", "sparql"]
     }
