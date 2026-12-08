@@ -5,14 +5,14 @@ using ModelContextProtocol.Protocol;
 namespace DWIS.DevKit.Mcp.Tests;
 
 /// <summary>
-/// T-DEV-1 to T-DEV-3 (test plan G, R-DEV-1 to R-DEV-3) against the lab-in-a-box: the server is started over stdio
+/// T-DEV-1 to T-DEV-4 (test plan G, R-DEV-1 to R-DEV-4) against the lab-in-a-box: the server is started over stdio
 /// as an assistant starts it (<c>dotnet DWIS.DevKit.Mcp.dll</c> next to this assembly) and its tools are called
 /// through the SDK's client. Skipped unless <c>DWIS_REALTIME_ENDPOINT</c> names the real-time process of a running
 /// lab (<c>lab/lab.sh up</c>; <c>DWIS_SEMANTIC_API</c> names the semantic service, the lab's by default).
 /// </summary>
 public sealed class LabTests
 {
-    private static readonly string[] Tools = ["validate_manifest", "inject_manifest", "query", "find_signals", "vocabulary_search"];
+    private static readonly string[] Tools = ["validate_manifest", "inject_manifest", "query", "find_signals", "vocabulary_search", "register_query", "watch_query", "read_values", "write_values", "run_conformance"];
     private static readonly string? Endpoint = Environment.GetEnvironmentVariable("DWIS_REALTIME_ENDPOINT");
     private static readonly string SemanticApi = Environment.GetEnvironmentVariable("DWIS_SEMANTIC_API") is { Length: > 0 } api ? api : "http://127.0.0.1:8080/api/v1";
     private static readonly string ManifestPath = Path.Combine(AppContext.BaseDirectory, "examples", "manifests", "smartconnect.manifest.json");
@@ -112,6 +112,77 @@ public sealed class LabTests
             answer.TryGetProperty("error", out var queryError).Should().BeFalse($"{queryError} for {sparql}");
             answer.GetProperty("count").GetInt32().Should().BeGreaterThan(0, sparql);
         }
+    }
+
+    [Fact]
+    public async Task T_DEV_4_a_query_registered_sees_the_manifest_injected_and_a_value_written_is_read_back_and_the_conformance_suite_reports()
+    {
+        await using var client = await ConnectAsync();
+
+        // A provider of this run alone, so that the registered query starts empty whatever earlier runs left in the lab.
+        var provider = "DevKitT4" + Guid.NewGuid().ToString("N")[..6];
+        var manifest = (await File.ReadAllTextAsync(ExamplePath, TestContext.Current.CancellationToken)).Replace("\"DevKitExample\"", $"\"{provider}\"", StringComparison.Ordinal);
+        var sparql = $"PREFIX dwis: <http://d-wis.org/> SELECT ?signal ?dataPoint WHERE {{ ?dataPoint dwis:HasDynamicValue ?signal . FILTER(STRSTARTS(STR(?dataPoint), \"http://d-wis.org/{provider}/\")) }}";
+
+        // register_query before the injection: the initial diff is empty, the id and the diff variable come back.
+        var registered = await CallAsync(client, "register_query", new() { ["sparql"] = sparql });
+        registered.TryGetProperty("error", out var registrationError).Should().BeFalse(registrationError.ToString());
+        var queryId = registered.GetProperty("queryId").GetString()!;
+        queryId.Should().StartWith("q");
+        registered.GetProperty("diffNodeId").GetString().Should().Contain("QueryDiff");
+        registered.GetProperty("initial").GetProperty("added").GetArrayLength().Should().Be(0);
+        var again = await CallAsync(client, "register_query", new() { ["sparql"] = sparql });
+        again.GetProperty("queryId").GetString().Should().Be(queryId, "the same text is the same registration");
+        again.GetProperty("registered").GetString().Should().StartWith("already");
+
+        // inject_manifest, then watch_query: the diff with the signal added.
+        var injected = await CallAsync(client, "inject_manifest", new() { ["manifest"] = manifest });
+        injected.TryGetProperty("error", out var injectionError).Should().BeFalse(injectionError.ToString());
+        var node = injected.GetProperty("providedVariables")[0].GetProperty("opcUaNodeId").GetString()!;
+        var watched = await CallAsync(client, "watch_query", new() { ["queryId"] = queryId, ["waitSeconds"] = 30 });
+        watched.TryGetProperty("error", out var watchError).Should().BeFalse(watchError.ToString());
+        watched.GetProperty("count").GetInt32().Should().BeGreaterThan(0, "the injection changes the query's answer");
+        var added = watched.GetProperty("diffs")[0].GetProperty("added");
+        added.GetArrayLength().Should().Be(1);
+        added[0][0].GetProperty("id").GetString().Should().Be($"{provider}.standpipePressure");
+        var nothing = await CallAsync(client, "watch_query", new() { ["queryId"] = queryId, ["waitSeconds"] = 0 });
+        nothing.GetProperty("count").GetInt32().Should().Be(0, "nothing changed since");
+
+        // write_values, then read_values by node, by provider and by query: the value, its validity flag and its timestamp.
+        var written = await CallAsync(client, "write_values", new() { ["values"] = new[] { new { node, value = 231.5, valid = true, sourceTimestamp = "2026-12-08T10:00:00Z" } } });
+        written.TryGetProperty("error", out var writeError).Should().BeFalse(writeError.ToString());
+        var first = written.GetProperty("values")[0];
+        first.GetProperty("written").GetBoolean().Should().BeTrue(first.ToString());
+        first.GetProperty("readBack").GetProperty("value").GetDouble().Should().Be(231.5);
+        first.GetProperty("readBack").GetProperty("valid").GetBoolean().Should().BeTrue();
+        var byNode = await CallAsync(client, "read_values", new() { ["nodes"] = new[] { node } });
+        byNode.GetProperty("values")[0].GetProperty("value").GetDouble().Should().Be(231.5);
+        byNode.GetProperty("values")[0].GetProperty("sourceTimestamp").GetDateTime().ToUniversalTime().Should().Be(new DateTime(2026, 12, 8, 10, 0, 0, DateTimeKind.Utc));
+        var byProvider = await CallAsync(client, "read_values", new() { ["provider"] = provider });
+        byProvider.GetProperty("count").GetInt32().Should().Be(1);
+        byProvider.GetProperty("values")[0].GetProperty("opcUaNodeId").GetString().Should().Be(node);
+        byProvider.GetProperty("values")[0].GetProperty("valid").GetBoolean().Should().BeTrue();
+        var byQuery = await CallAsync(client, "read_values", new() { ["sparql"] = sparql });
+        byQuery.GetProperty("count").GetInt32().Should().Be(1, "only the signals of the rows are read, not the data points");
+        var invalid = await CallAsync(client, "write_values", new() { ["values"] = new[] { new { node, value = 0, valid = false } } });
+        invalid.GetProperty("values")[0].GetProperty("readBack").GetProperty("valid").GetBoolean().Should().BeFalse();
+        var refused = await CallAsync(client, "write_values", new() { ["values"] = new[] { new { node = "ns=2;s=NoSuchProvider.nothing", value = 1 } } });
+        refused.GetProperty("values")[0].GetProperty("written").GetBoolean().Should().BeFalse();
+        refused.GetProperty("values")[0].GetProperty("error").GetString().Should().Contain("could not be read before the write");
+
+        // The query released.
+        var released = await CallAsync(client, "watch_query", new() { ["queryId"] = queryId, ["waitSeconds"] = 0, ["unregister"] = true });
+        released.GetProperty("released").GetBoolean().Should().BeTrue();
+        var gone = await CallAsync(client, "watch_query", new() { ["queryId"] = queryId });
+        gone.GetProperty("error").GetString().Should().Contain("register_query first");
+
+        // run_conformance against the lab: the suite from its image (docker on this machine) or the command named by DWIS_CONFORMANCE_COMMAND; C-13 skipped without a second user.
+        var report = await CallAsync(client, "run_conformance", new() { ["timeoutSeconds"] = 600 });
+        report.TryGetProperty("error", out var conformanceError).Should().BeFalse(conformanceError.ToString());
+        report.GetProperty("compatible").GetBoolean().Should().BeTrue(report.ToString());
+        report.GetProperty("failed").GetInt32().Should().Be(0);
+        report.GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("id").GetString()).Should().Contain(["C-01", "C-06", "C-15"]);
+        report.GetProperty("checks").EnumerateArray().Where(c => c.GetProperty("id").GetString() == "C-13").Should().ContainSingle().Which.GetProperty("outcome").GetString().Should().Be("skip");
     }
 
     /// <summary>The SPARQL blocks of the cookbook that run through the façade (the ones marked for the HTTP API are not read here).</summary>

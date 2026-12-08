@@ -34,8 +34,22 @@ text holds a slash, in which case it is split like an IRI.
 
 A signal is an OPC UA variable of the real-time process (`opc.tcp://localhost:48030` in the lab, no
 certificate, no user). Read or subscribe with any OPC UA client, with the DWIS C# client, or with the MCP
-server's `read_values` once milestone 6 ships it. Read its validity flag with it (`IsValidBy` in the cookbook):
-the value is trustworthy only while the flag is true. The provider writes both.
+server's `read_values`: give it the `opcUaNodeId` values of the rows, or the provider's name, or the query
+itself (it reads the signals of the rows). Each value comes with its type, its source and server timestamps,
+its OPC UA status and its validity flag (the boolean `{id}_validitySignal` next to it, `IsValidBy` in the
+cookbook): the value is trustworthy only while the flag is true. The provider writes both; in the lab,
+`write_values` does too (a value, the flag, a source timestamp), then reads them back.
+
+## Watching a query
+
+`register_query` with a `SELECT` keeps it on the Blackboard for the session and answers the query's id
+(`q1`), its diff variable and the initial diff: `added` holds the rows that match now, each value a node as
+above. From then on every manifest injected, updated or deleted that changes the answer makes the
+Blackboard push a diff; `watch_query` with the id returns the diffs since the last call (`added` and
+`removed` rows), waiting up to `waitSeconds` for the first when none is there, and says how many are still
+pending. An empty list means nothing changed. `watch_query` with `unregister: true` releases the query.
+An application does the same with `RegisterQuery` and a subscription to the diff variable, as the
+`dwis-advisor-ready` skill will show (milestone 6.10).
 
 ## The graphs
 

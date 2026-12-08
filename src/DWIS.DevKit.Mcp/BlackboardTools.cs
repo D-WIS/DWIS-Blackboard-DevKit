@@ -7,7 +7,7 @@ using ModelContextProtocol.Server;
 namespace DWIS.DevKit.Mcp;
 
 /// <summary>
-/// The five tools of milestone 5 (Appendix I.3, DevKit issues 1 and 2): <c>validate_manifest</c> and
+/// The five tools of milestone 5 (Appendix I.3, DevKit issues 1 and 2; the five of milestone 6 are in <see cref="LiveTools"/>): <c>validate_manifest</c> and
 /// <c>vocabulary_search</c> through the semantic service's API, <c>inject_manifest</c>, <c>query</c> and
 /// <c>find_signals</c> through OPC UA, so that they exercise exactly what the applications use (decision D-38).
 /// Every tool answers JSON text; a failure the assistant can act on (no lab, not a manifest, a bad query) is
@@ -16,7 +16,7 @@ namespace DWIS.DevKit.Mcp;
 [McpServerToolType]
 internal sealed class BlackboardTools
 {
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
+    internal static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
 
     [McpServerTool(Name = "validate_manifest"), Description("Checks a DWIS manifest against the vocabulary and the validation policy of the Blackboard's semantic service, without storing anything. Returns the validation report: 'accepted' (true when the whole manifest would go live), the findings (each with its rule, severity, focus and message) and which parts would be live. Use it before inject_manifest and after every fix of the manifest.")]
     public static async Task<string> ValidateManifest(
@@ -232,7 +232,7 @@ internal sealed class BlackboardTools
         }, Json);
     }
 
-    private static object Node(NodeIdentifier node) => new
+    internal static object Node(NodeIdentifier node) => new
     {
         @namespace = node.NameSpace,
         id = node.ID,
@@ -241,5 +241,5 @@ internal sealed class BlackboardTools
 
     private static string? NodeId(DWISNodeID? node) => node is null ? null : $"ns={node.NameSpaceIndex};s={node.ID}";
 
-    private static string Error(string message) => JsonSerializer.Serialize(new { error = message }, Json);
+    internal static string Error(string message) => JsonSerializer.Serialize(new { error = message }, Json);
 }

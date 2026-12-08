@@ -65,6 +65,8 @@ jobs:
             *) echo "prerelease=false" >> "$GITHUB_OUTPUT"; tags="$tags,$IMAGE:latest" ;;
           esac
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          # The conformance suite copied into the image (run_conformance, M6.9): the released one on a tag (Tests is tagged before the DevKit, D-81), edge on a dry run.
+          if [ "$EVENT" = push ]; then echo "conformance=digiwells/dwis.blackboard.conformance:$version" >> "$GITHUB_OUTPUT"; else echo "conformance=digiwells/dwis.blackboard.conformance:edge" >> "$GITHUB_OUTPUT"; fi
           if [ "$EVENT" = push ]; then echo "version $version, image tags $tags: a release"; else echo "version $version, image tags $tags: a dry run, nothing pushed"; fi
       - name: The tag is on main
         if: github.event_name == 'push'
@@ -115,7 +117,9 @@ jobs:
           push: ${{ github.event_name == 'push' }}
           load: ${{ github.event_name != 'push' }}
           tags: ${{ steps.version.outputs.tags }}
-          build-args: VERSION=${{ steps.version.outputs.version }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            CONFORMANCE_IMAGE=${{ steps.version.outputs.conformance }}
           labels: |
             org.opencontainers.image.title=DWIS Blackboard MCP server
             org.opencontainers.image.version=${{ steps.version.outputs.version }}

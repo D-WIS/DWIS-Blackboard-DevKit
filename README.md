@@ -38,7 +38,7 @@ Then `opc.tcp://localhost:48030` is the Blackboard's OPC UA endpoint (what the c
 
 ## The MCP server
 
-An MCP server is a program an assistant starts and talks to over its standard input and output; the assistant sees named tools with a description and calls them. This one offers five (milestones 5.11 and 5.12; more come with milestone 6, see Appendix I.3 of the design):
+An MCP server is a program an assistant starts and talks to over its standard input and output; the assistant sees named tools with a description and calls them. This one offers ten (milestones 5.11, 5.12 and 6.9; Appendix I.3 of the design):
 
 | Tool | Does | Through |
 |---|---|---|
@@ -47,15 +47,27 @@ An MCP server is a program an assistant starts and talks to over its standard in
 | `query` | runs a SPARQL `SELECT` on the live descriptions and the vocabulary; every value a node with its OPC UA node id | OPC UA, `DDHubServer.ResolveQuery` |
 | `find_signals` | finds signals by prototype class, quantity class, equipment class or provider, without writing SPARQL; returns the query it built with the rows | the templates in `SignalQuery.cs`, then `ResolveQuery` |
 | `vocabulary_search` | looks up the vocabulary the Blackboard runs: classes, verbs, attributes, unit and quantity individuals, by words of the name or the definition; each term with its IRI, definition, every ancestor, and the domain and range of a verb; an exact name first, `kind` and `limit` optional | the query in `VocabularySearch.cs` over `POST /sparql` of the semantic service |
+| `register_query` | registers a SPARQL `SELECT` on the Blackboard for the session; returns the query's id, its diff variable and the initial diff (the rows that match now) | OPC UA, `DDHubServer.RegisterQuery` and a subscription to the diff variable |
+| `watch_query` | the diffs the Blackboard pushed since the last call (rows added, rows removed), or a bounded wait for the first; `unregister` releases the query | the subscription, `DDHubServer.UnregisterQuery` |
+| `read_values` | the current values of signals by node ids, by provider or by a query, each with its type, timestamps, OPC UA status and validity flag | OPC UA reads of the variables and their `_validitySignal` flags |
+| `write_values` | writes values with their validity flags and source timestamps to provided variables of the lab, then reads them back; refused when the server carries credentials (a Blackboard with users) | OPC UA writes, as a providing application does |
+| `run_conformance` | runs the conformance suite of DWIS-Blackboard-Tests against an endpoint (this server's Blackboard by default) and returns the report: C-01 to C-15 passed, failed or skipped with the reason; `compatible` when none failed | the suite as a process: `DWIS_CONFORMANCE_COMMAND`, else the suite inside the image, else `docker run` of `digiwells/dwis.blackboard.conformance` on the lab's network |
 
 A manifest argument is the JSON text or the path of a file holding it. A failure the assistant can act on (no lab running, not a manifest, a malformed query) comes back as `{"error": "…"}` with the reason.
 
-Two environment variables say where the Blackboard is; the defaults are the lab-in-a-box on this machine:
+A registered query lives as long as the server's OPC UA session: the diffs it misses while nobody watches wait in the server, up to the next `watch_query`. `write_values` is for the lab: it refuses when `BLACKBOARD_USER` or `BLACKBOARD_CERTIFICATE` is set (the client 2.2.57 of D-74), since a Blackboard with users lets each provider's own application write its variables.
+
+Environment variables say where the Blackboard is and how the conformance suite runs; the defaults are the lab-in-a-box on this machine:
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `BLACKBOARD_URL` | `opc.tcp://localhost:48030` | the OPC UA endpoint of the real-time process (the variable the C# client reads) |
 | `DWIS_SEMANTIC_API` | `http://localhost:8080/api/v1` | the semantic service's HTTP API, for `validate_manifest` and `vocabulary_search` |
+| `DWIS_CONFORMANCE_COMMAND` | unset | a command that runs the suite, for `run_conformance`: `dotnet /path/to/DWIS-Blackboard-Tests/tools/conformance/bin/Release/net10.0/DWIS.Blackboard.Conformance.dll` |
+| `DWIS_CONFORMANCE_DLL` | unset; the image sets it | the suite's assembly next to the server (the image carries the suite under `/app/conformance`) |
+| `DWIS_CONFORMANCE_IMAGE` | `digiwells/dwis.blackboard.conformance:edge` | the suite's image, run through `docker` when neither of the two above is there |
+| `DWIS_LAB_NETWORK` | `dwis-lab_default` | the Docker network the suite's container joins |
+| `DWIS_CONFORMANCE_ENDPOINT` | unset | the endpoint `run_conformance` checks when the call names none; else `BLACKBOARD_URL`, which through `docker` becomes `opc.tcp://realtime:48030` when it is this machine's localhost |
 
 The C# client loads its OPC UA application configuration from `config/Quickstarts.ReferenceClient.Config.xml` next to the server; the one shipped keeps the certificate stores under the user's local application data. With the lab profile no certificate or user is needed; a Blackboard in the production profile needs the client release 2.2.57 (decision D-75 of the design), not published yet.
 
@@ -119,7 +131,7 @@ runs the query template and vocabulary search tests and the static half of T-DEV
 DWIS_REALTIME_ENDPOINT=opc.tcp://127.0.0.1:48030 DWIS_SEMANTIC_API=http://127.0.0.1:8080/api/v1 dotnet test DWIS.Blackboard.DevKit.slnx
 ```
 
-runs T-DEV-1 (the server lists its five tools), T-DEV-2 (the SmartConnect manifest validated, injected, found by `query` and by `find_signals`; a wrong argument answered as an error) and the lab half of T-DEV-3 (the worked example of `dwis-manifest` accepted, `vocabulary_search` answering as the skills say, every cookbook query of `dwis-query` answering through the façade). The pull request workflow does the same: build, unit tests, the plugin validated by Claude Code's own validator, the vectors checked against the Tests repository and the API page against the vectors, the tool package packed and installed from the folder, the image built and scanned, the lab started from the edge images, the nine methods recorded against the fresh lab and compared with the vectors, the lab tests, the tool package and the image asked for their tools over stdio. The merge workflow pushes the image (`sha-`, `edge`) and the tool package (`1.0.0-edge.<run>`).
+runs T-DEV-1 (the server lists its ten tools), T-DEV-2 (the SmartConnect manifest validated, injected, found by `query` and by `find_signals`; a wrong argument answered as an error), the lab half of T-DEV-3 (the worked example of `dwis-manifest` accepted, `vocabulary_search` answering as the skills say, every cookbook query of `dwis-query` answering through the façade) and T-DEV-4 (a query registered before a manifest is injected sees the diff, a value written with its flag is read back by node, by provider and by query, the query released, the conformance suite's report returned with no check failed; `run_conformance` needs `docker` on this machine or `DWIS_CONFORMANCE_COMMAND`). The pull request workflow does the same: build, unit tests, the plugin validated by Claude Code's own validator, the vectors checked against the Tests repository and the API page against the vectors, the tool package packed and installed from the folder, the image built and scanned, the lab started from the edge images, the nine methods recorded against the fresh lab and compared with the vectors, the lab tests, the tool package and the image asked for their tools over stdio. The merge workflow pushes the image (`sha-`, `edge`) and the tool package (`1.0.0-edge.<run>`).
 
 ## Releases
 
