@@ -5,9 +5,24 @@
     <Description>The DWIS Blackboard MCP server: validate and inject manifests, query, find signals, over OPC UA through the unchanged C# client (Appendix I of the design, decision D-38).</Description>
     <AssemblyName>DWIS.DevKit.Mcp</AssemblyName>
     <RootNamespace>DWIS.DevKit.Mcp</RootNamespace>
-    <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
+
+  <!-- A .NET tool package (decision D-84, M6.11): dotnet tool install -g DWIS.DevKit.Mcp (with the prerelease option), then the command
+       dwis-blackboard-mcp; pushed 1.0.0-edge.<run> by the merge workflow and versioned by the tag (release.yml). The
+       client's configuration file below travels in the package as a content file, next to the assembly. -->
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>dwis-blackboard-mcp</ToolCommandName>
+    <PackageId>DWIS.DevKit.Mcp</PackageId>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageTags>dwis;blackboard;mcp;drilling;opc-ua</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="ModelContextProtocol" />
@@ -20,7 +35,9 @@
   <ItemGroup>
     <!-- The OPC UA application configuration the C# client 2.2.x loads at start (config/Quickstarts.ReferenceClient.Config.xml
          under the current folder, else next to the executable). -->
-    <Content Include="config/Quickstarts.ReferenceClient.Config.xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="config/Quickstarts.ReferenceClient.Config.xml" CopyToOutputDirectory="PreserveNewest" Pack="false" />
+    <!-- In the tool package the same file goes next to the assembly, where the client looks for it (a content file of a tool is not installed). -->
+    <None Include="config/Quickstarts.ReferenceClient.Config.xml" Pack="true" PackagePath="tools/net10.0/any/config/" />
   </ItemGroup>
 
   <ItemGroup>

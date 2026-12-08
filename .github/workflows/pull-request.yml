@@ -25,6 +25,26 @@ jobs:
       - name: Test
         # The unit tests and the static half of T-DEV-3 (the skills load, their links resolve); the lab tests are skipped here (no DWIS_REALTIME_ENDPOINT) and run below against the lab.
         run: dotnet test DWIS.Blackboard.DevKit.slnx -c Release --no-build --report-trx --results-directory TestResults
+      - name: The plugin and its marketplace validate (M6.11, D-84; Claude Code's own validator)
+        run: |
+          npm install -g @anthropic-ai/claude-code > /dev/null
+          claude --version
+          claude plugin validate . --strict
+      - name: The test vectors are the Tests repository's (vectors/sync.sh; M6.11, Appendix I.5)
+        run: |
+          vectors/sync.sh
+          git diff --exit-code --stat -- vectors/manifests vectors/old-server || { echo "the copy of the test vectors is behind the Tests repository: run vectors/sync.sh, review, commit"; exit 1; }
+      - name: The API page is generated from the vectors (docs/api.md)
+        run: |
+          python3 -I vectors/make-api-page.py
+          git diff --exit-code --stat -- docs/api.md || { echo "docs/api.md is not what the vectors generate: run python3 -I vectors/make-api-page.py and commit the page"; exit 1; }
+      - name: Pack the tool package and install it from the folder (M6.11, D-84)
+        env:
+          PACKAGE_VERSION: 0.0.0-pr.${{ github.run_number }}
+        run: |
+          dotnet pack src/DWIS.DevKit.Mcp/DWIS.DevKit.Mcp.csproj -c Release --no-build -o artifacts/packages -p:PackageVersion="$PACKAGE_VERSION"
+          dotnet tool install --tool-path .tool --add-source artifacts/packages --version "$PACKAGE_VERSION" DWIS.DevKit.Mcp
+          ls .tool
       - name: Build the image (not pushed)
         uses: docker/build-push-action@v7
         with:
@@ -52,6 +72,17 @@ jobs:
           fi
       - name: "Start the lab-in-a-box (T-DEV-1: the lab starts)"
         run: ./lab/lab.sh up
+      - name: The nine methods answer what the API page shows (the recorder against the fresh lab, compared with vectors/methods; M6.11)
+        run: dotnet tools/DWIS.DevKit.Vectors/bin/Release/net10.0/DWIS.DevKit.Vectors.dll --endpoint opc.tcp://127.0.0.1:48030 --inputs vectors/methods/inputs --out TestResults/vectors --compare vectors/methods
+      - name: The tool package answers tools/list against the lab, over stdio as an assistant runs it (M6.11)
+        run: |
+          (printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'; sleep 10) \
+            | timeout 90 .tool/dwis-blackboard-mcp > tool-tools-list.json 2> tool.log || true
+          grep '"validate_manifest"' tool-tools-list.json > /dev/null || { echo "the tool did not list validate_manifest"; cat tool-tools-list.json; cat tool.log; exit 1; }
+          echo "the tool lists its tools"
       - name: "T-DEV-1 to T-DEV-3: the server over stdio lists its tools, validates, injects and queries the example manifests through the lab, searches the vocabulary, answers the cookbook"
         env:
           DWIS_REALTIME_ENDPOINT: opc.tcp://127.0.0.1:48030

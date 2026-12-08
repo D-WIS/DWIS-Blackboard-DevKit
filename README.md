@@ -2,15 +2,28 @@
 
 Part of DWIS Blackboard Rig Edition (GitHub topic `dwis-blackboard-rig-edition`); design and decisions in [DWIS-Blackboard-Design](https://github.com/D-WIS/DWIS-Blackboard-Design) (Appendix I, developer tooling; decisions D-37, D-38, D-76 to D-79).
 
-**Holds:** the lab-in-a-box (a whole Blackboard on one machine from the published images), the MCP server an AI assistant uses to validate and inject manifests, to query the Blackboard and to look up its vocabulary, two skills for Claude Code and similar agents (writing a manifest, querying), two example manifests, the tests of all of it.
+**Holds:** the lab-in-a-box (a whole Blackboard on one machine from the published images), the MCP server an AI assistant uses to validate and inject manifests, to query the Blackboard and to look up its vocabulary, two skills for Claude Code and similar agents (writing a manifest, querying), the plugin that installs both into Claude Code, two example manifests, the test vectors with the API page generated from them, the tests of all of it.
 
-**Produces:** the image `digiwells/dwis.blackboard.mcp` (`sha-<commit>` and `edge` from every merge to `main`, versioned from tags).
+**Produces:** the image `digiwells/dwis.blackboard.mcp` and the .NET tool package `DWIS.DevKit.Mcp` (`sha-<commit>` and `edge`, `1.0.0-edge.<run>`, from every merge to `main`; versioned from tags, with a GitHub release page), and the Claude Code plugin `dwis-blackboard` (this repository is its marketplace).
+
+## Install the plugin
+
+One install gives Claude Code the two skills and the MCP server (decision D-84 of the design):
+
+```bash
+claude plugin marketplace add D-WIS/DWIS-Blackboard-DevKit
+claude plugin install dwis-blackboard@dwis-blackboard-devkit
+```
+
+The server then runs from its image against the lab-in-a-box of this machine (`docker run` on the lab's network, so Docker and `lab/lab.sh up` are needed). Four environment variables, read when Claude Code starts, point it elsewhere: `DWIS_MCP_IMAGE` (the image, `digiwells/dwis.blackboard.mcp:edge`), `DWIS_LAB_NETWORK` (`dwis-lab_default`), `BLACKBOARD_URL` (`opc.tcp://realtime:48030`, the Blackboard as seen from that network) and `DWIS_SEMANTIC_API` (`http://semantic:8080/api/v1`). Without Docker, the tool package does the same from this machine: `dotnet tool install -g DWIS.DevKit.Mcp --prerelease`, then `claude mcp add dwis-blackboard -- dwis-blackboard-mcp`, and disable the plugin's own server. Other agents read the skills file by file: copy or link the `skills/` folders (below).
 
 ## Layout
 
 - `lab/`: the lab-in-a-box. `compose.yaml` starts the store (Fuseki), the vocabulary loader, the semantic service and the real-time process from their `edge` images in the lab security profile (no certificates, no users); `lab.sh up` starts it and waits until the Blackboard answers, `lab.sh down` removes it. The same stack as `compose/compose.yaml` of [DWIS-Blackboard-Tests](https://github.com/D-WIS/DWIS-Blackboard-Tests), which documents every setting; the vocabulary comes from the image `digiwells/dwis.blackboard.vocabulary` that repository builds from its fixtures.
 - `src/DWIS.DevKit.Mcp/`: the MCP server (.NET 10, the official [MCP C# SDK](https://github.com/modelcontextprotocol/csharp-sdk), the stdio transport). It reaches the Blackboard over OPC UA through the unchanged C# client `DWIS.Client.ReferenceImplementation.OPCFoundation` from nuget.org, as every application does, and the semantic service's HTTP API for the one thing OPC UA cannot do.
-- `skills/`: the skills, one folder each with a `SKILL.md` (what it is for, when it triggers, how to work) and `references/` (the facts to read when needed). `dwis-manifest` writes, checks and fixes a manifest with the vocabulary; `dwis-query` finds signals and writes SPARQL over the Blackboard. Both lean on the MCP server's tools and the lab-in-a-box. More follow with milestone 6 (Appendix I.4), with the packaging as one plugin.
+- `skills/`: the skills, one folder each with a `SKILL.md` (what it is for, when it triggers, how to work) and `references/` (the facts to read when needed). `dwis-manifest` writes, checks and fixes a manifest with the vocabulary; `dwis-query` finds signals and writes SPARQL over the Blackboard. Both lean on the MCP server's tools and the lab-in-a-box. More follow with milestone 6 (Appendix I.4).
+- `.claude-plugin/`: `plugin.json`, the Claude Code plugin (the skills by convention from `skills/`, the MCP server through `docker run` of the image), and `marketplace.json`, which makes this repository the marketplace it installs from (M6.11, D-84).
+- `vectors/`: the test vectors (M6.11, Appendix I.5): the nine methods of `DDHubServer` with a real input and output each, recorded from the lab by `tools/DWIS.DevKit.Vectors`; the manifest library with its expected reports and the old server's recorded answers, copied from the Tests repository by `vectors/sync.sh`. `docs/api.md`, the API page by example, is generated from them by `vectors/make-api-page.py`; the pull request workflow records again against the lab, compares, regenerates the page and fails on a difference, so that the page cannot drift.
 - `tests/DWIS.DevKit.Mcp.Tests/`: the query templates and the vocabulary search query (no Blackboard needed), T-DEV-3's static half (each skill loads, its links resolve) and, against the lab-in-a-box, T-DEV-1 to T-DEV-3 of the test plan: the server started over stdio lists its tools, validates, injects and queries the example manifests, the cookbook queries answer, the vocabulary search finds what the skills say it finds.
 - `examples/manifests/`: `standpipe-pressure.manifest.json`, the smallest complete manifest (one signal, fully described, accepted with no error), the worked example of `dwis-manifest`; `smartconnect.manifest.json`, the rig signals of the SmartConnect bridge (254 signals), the fixture the Tests repository uses too.
 
@@ -79,8 +92,8 @@ Logs go to standard error; standard output carries the protocol.
 ## The skills
 
 A skill is a folder an assistant loads when the task matches its description: `SKILL.md` says what to do and
-`references/` holds the facts. Claude Code reads them from a plugin or from a project's `.claude/skills/`; until
-the plugin of milestone 6 exists, copy or link the folders:
+`references/` holds the facts. Claude Code reads them from the plugin (above) or from a project's `.claude/skills/`;
+for another agent, or without the plugin, copy or link the folders:
 
 ```bash
 mkdir -p .claude/skills && cp -r /path/to/DWIS-Blackboard-DevKit/skills/* .claude/skills/
@@ -106,7 +119,18 @@ runs the query template and vocabulary search tests and the static half of T-DEV
 DWIS_REALTIME_ENDPOINT=opc.tcp://127.0.0.1:48030 DWIS_SEMANTIC_API=http://127.0.0.1:8080/api/v1 dotnet test DWIS.Blackboard.DevKit.slnx
 ```
 
-runs T-DEV-1 (the server lists its five tools), T-DEV-2 (the SmartConnect manifest validated, injected, found by `query` and by `find_signals`; a wrong argument answered as an error) and the lab half of T-DEV-3 (the worked example of `dwis-manifest` accepted, `vocabulary_search` answering as the skills say, every cookbook query of `dwis-query` answering through the façade). The pull request workflow does the same: build, unit tests, the image built and scanned, the lab started from the edge images, the lab tests, the image asked for its tools over stdio. The merge workflow pushes the image.
+runs T-DEV-1 (the server lists its five tools), T-DEV-2 (the SmartConnect manifest validated, injected, found by `query` and by `find_signals`; a wrong argument answered as an error) and the lab half of T-DEV-3 (the worked example of `dwis-manifest` accepted, `vocabulary_search` answering as the skills say, every cookbook query of `dwis-query` answering through the façade). The pull request workflow does the same: build, unit tests, the plugin validated by Claude Code's own validator, the vectors checked against the Tests repository and the API page against the vectors, the tool package packed and installed from the folder, the image built and scanned, the lab started from the edge images, the nine methods recorded against the fresh lab and compared with the vectors, the lab tests, the tool package and the image asked for their tools over stdio. The merge workflow pushes the image (`sha-`, `edge`) and the tool package (`1.0.0-edge.<run>`).
+
+## Releases
+
+A release is a tag `vX.Y.Z[-alpha.N]` on `main`, pushed by the owner after the Contracts, Semantic, RealTime and Tests tags of the same version (specification 10.2 and 10.3, decision D-81):
+
+```bash
+git tag v1.0.0-alpha.1 main
+git push origin v1.0.0-alpha.1
+```
+
+`release.yml` then builds and tests at the tag, pushes the image `digiwells/dwis.blackboard.mcp:X.Y.Z` (and `latest` for a version without a prerelease part) with OCI labels, scans it and writes its CycloneDX SBOM, pushes the tool package `DWIS.DevKit.Mcp` at that version to nuget.org, and creates the GitHub release page with the notes generated from the merged pull requests, the package and the SBOM attached. The plugin is the repository at the tag. A dry run ("Run workflow" with a version, or a pull request that changes the file) builds everything and pushes nothing.
 
 ## How to work here
 

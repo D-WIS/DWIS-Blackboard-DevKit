@@ -1,0 +1,8 @@
+{
+  "method": "Resolve",
+  "what": "acquisition: not supported by the Rig Edition (R-BC-2)",
+  "inputArgument": "AcquisitionFile",
+  "inputFile": "acquisition.json",
+  "status": "BadNotSupported",
+  "outputs": []
+}

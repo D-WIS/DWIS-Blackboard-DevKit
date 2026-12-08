@@ -1,0 +1,26 @@
+{
+  "name": "dwis-blackboard",
+  "displayName": "DWIS Blackboard",
+  "version": "1.0.0-edge",
+  "description": "The DWIS Blackboard Rig Edition developer kit: the skills (writing and checking a manifest, finding signals and querying) and the MCP server that validates and injects manifests, queries the Blackboard and searches its vocabulary, against the lab-in-a-box by default.",
+  "author": {
+    "name": "D-WIS",
+    "url": "https://github.com/D-WIS"
+  },
+  "homepage": "https://github.com/D-WIS/DWIS-Blackboard-DevKit",
+  "repository": "https://github.com/D-WIS/DWIS-Blackboard-DevKit",
+  "license": "MIT",
+  "keywords": ["dwis", "blackboard", "drilling", "opc-ua", "sparql", "manifest"],
+  "mcpServers": {
+    "dwis-blackboard": {
+      "command": "docker",
+      "args": [
+        "run", "-i", "--rm",
+        "--network", "${DWIS_LAB_NETWORK:-dwis-lab_default}",
+        "-e", "BLACKBOARD_URL=${BLACKBOARD_URL:-opc.tcp://realtime:48030}",
+        "-e", "DWIS_SEMANTIC_API=${DWIS_SEMANTIC_API:-http://semantic:8080/api/v1}",
+        "${DWIS_MCP_IMAGE:-digiwells/dwis.blackboard.mcp:edge}"
+      ]
+    }
+  }
+}
