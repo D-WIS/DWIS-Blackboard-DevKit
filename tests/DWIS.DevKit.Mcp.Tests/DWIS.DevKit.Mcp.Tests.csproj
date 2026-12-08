@@ -4,6 +4,8 @@
     <ProjectReference Include="../../src/DWIS.DevKit.Mcp/DWIS.DevKit.Mcp.csproj" />
     <!-- The MCP client of the SDK: the lab tests start the server over stdio and call its tools as an assistant does. -->
     <PackageReference Include="ModelContextProtocol" />
+    <!-- The advisor example: its dll lands next to the tests, and the lab tests run it (T-DEV-3). -->
+    <ProjectReference Include="../../examples/advisor/DWIS.DevKit.Examples.Advisor.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -12,6 +14,11 @@
     <Content Include="../../examples/manifests/*.json" Link="examples/manifests/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <!-- The skills, for T-DEV-3 (each loads, its references resolve). -->
     <Content Include="../../skills/**/*" Link="skills/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The files the skills link to outside their folders: the worked examples, the API page, the vectors' README. -->
+    <Content Include="../../examples/advisor/*.cs;../../examples/advisor/*.csproj" Link="examples/advisor/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../examples/python-client/*" Link="examples/python-client/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../docs/api.md" Link="docs/api.md" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../vectors/README.md" Link="vectors/README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

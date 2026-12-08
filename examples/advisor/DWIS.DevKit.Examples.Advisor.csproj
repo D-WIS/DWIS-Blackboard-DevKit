@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The worked example of the dwis-advisor-ready skill (M6.10, Appendix I.4): a small advisor that is Blackboard-ready
+       end to end with the unchanged C# client. It finds its input signals with a query, injects the manifest of its
+       output, registers the query to learn of new inputs, subscribes to the inputs, writes its output with the validity
+       flag and a source timestamp, reconnects when the session drops, and leaves cleanly. The lab tests run it against
+       the lab-in-a-box (T-DEV-3). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>DWIS.DevKit.Examples.Advisor</AssemblyName>
+    <RootNamespace>DWIS.DevKit.Examples.Advisor</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CA1303;CA1848;CA2007</NoWarn> <!-- a console example: plain strings, no logger, no ConfigureAwait -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The unchanged C# client from nuget.org, the one the applications use (R-BC-1). -->
+    <PackageReference Include="DWIS.Client.ReferenceImplementation.OPCFoundation" ExcludeAssets="contentFiles" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The client's OPC UA application configuration, the same file the MCP server ships; the client loads it from config/ next to the program. -->
+    <Content Include="../../src/DWIS.DevKit.Mcp/config/Quickstarts.ReferenceClient.Config.xml" Link="config/Quickstarts.ReferenceClient.Config.xml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

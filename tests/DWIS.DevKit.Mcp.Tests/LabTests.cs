@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
@@ -183,6 +184,82 @@ public sealed class LabTests
         report.GetProperty("failed").GetInt32().Should().Be(0);
         report.GetProperty("checks").EnumerateArray().Select(c => c.GetProperty("id").GetString()).Should().Contain(["C-01", "C-06", "C-15"]);
         report.GetProperty("checks").EnumerateArray().Where(c => c.GetProperty("id").GetString() == "C-13").Should().ContainSingle().Which.GetProperty("outcome").GetString().Should().Be("skip");
+    }
+
+    [Fact]
+    public async Task T_DEV_3_the_advisor_example_of_dwis_advisor_ready_finds_its_inputs_and_publishes_a_valid_output()
+    {
+        await using var client = await ConnectAsync();
+
+        // The SmartConnect manifest live, so that the advisor has an SPP input (T-DEV-2 injects it too; injecting again replaces).
+        var injected = await CallAsync(client, "inject_manifest", new() { ["manifest"] = await File.ReadAllTextAsync(ManifestPath, TestContext.Current.CancellationToken) });
+        injected.TryGetProperty("error", out var injectionError).Should().BeFalse(injectionError.ToString());
+        var found = await CallAsync(client, "find_signals", new() { ["prototype"] = "SPP", ["provider"] = "SmartConnect" });
+        var input = found.GetProperty("rows").EnumerateArray().SelectMany(row => row.EnumerateArray())
+            .Select(node => node.GetProperty("opcUaNodeId").GetString()).Should().ContainSingle(id => id!.Contains("/Variables/;s=", StringComparison.Ordinal) && id.Contains("pressureStandPipe", StringComparison.Ordinal), "the signal, not the data point").Subject!;
+
+        // The advisor started as the skill says, next to this assembly (its project is referenced): it connects, injects
+        // its manifest, finds and subscribes to the input, and says it is ready.
+        var advisorName = "DevKitAdvisor" + Guid.NewGuid().ToString("N")[..6];
+        using var advisor = new Process
+        {
+            StartInfo = new ProcessStartInfo("dotnet")
+            {
+                ArgumentList = { Path.Combine(AppContext.BaseDirectory, "DWIS.DevKit.Examples.Advisor.dll"), "--endpoint", Endpoint!, "--prototype", "SPP", "--provider", "SmartConnect", "--name", advisorName, "--seconds", "25", "--period", "2" },
+                WorkingDirectory = AppContext.BaseDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            },
+        };
+        var output = new List<string>();
+        var ready = new TaskCompletionSource();
+        advisor.OutputDataReceived += (_, e) =>
+        {
+            if (e.Data is null)
+            {
+                return;
+            }
+
+            lock (output)
+            {
+                output.Add(e.Data);
+            }
+
+            if (e.Data.StartsWith("advisor: ready", StringComparison.Ordinal))
+            {
+                ready.TrySetResult();
+            }
+        };
+        advisor.Start();
+        advisor.BeginOutputReadLine();
+        var errors = advisor.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
+        await ready.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+
+        // Two input values written from the assistant's side: the advisor receives them, writes their mean with the flag true.
+        foreach (var value in new[] { 150.5, 152.5 })
+        {
+            var written = await CallAsync(client, "write_values", new() { ["values"] = new[] { new { node = input, value, valid = true } } });
+            written.GetProperty("values")[0].GetProperty("written").GetBoolean().Should().BeTrue(written.ToString());
+            await Task.Delay(1500, TestContext.Current.CancellationToken);
+        }
+
+        var read = await CallAsync(client, "read_values", new() { ["provider"] = advisorName });
+        read.TryGetProperty("error", out var readError).Should().BeFalse(readError.ToString());
+        var mean = read.GetProperty("values").EnumerateArray().Should().ContainSingle(v => v.GetProperty("opcUaNodeId").GetString()!.EndsWith($";s={advisorName}.sppMean", StringComparison.Ordinal)).Subject;
+        mean.GetProperty("value").GetDouble().Should().Be(151.5, "the mean of the two inputs the advisor received");
+        mean.GetProperty("valid").GetBoolean().Should().BeTrue("fresh input keeps the flag true");
+
+        // The advisor runs out its time, marks the output stale (no input for two periods), leaves, and sums up.
+        await advisor.WaitForExitAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken);
+        var lines = string.Join('\n', output);
+        advisor.ExitCode.Should().Be(0, $"stdout:\n{lines}\nstderr:\n{await errors}");
+        var summary = JsonSerializer.Deserialize<JsonElement>(output.Last(l => l.StartsWith('{')));
+        summary.GetProperty("inputs").GetInt32().Should().BeGreaterThan(0);
+        summary.GetProperty("validWrites").GetInt32().Should().BeGreaterThanOrEqualTo(2, lines);
+        lines.Should().Contain("input stale, output flagged invalid");
+        var after = await CallAsync(client, "read_values", new() { ["provider"] = advisorName });
+        after.GetProperty("values").EnumerateArray().Single(v => v.GetProperty("opcUaNodeId").GetString()!.EndsWith($";s={advisorName}.sppMean", StringComparison.Ordinal)).GetProperty("valid").GetBoolean().Should().BeFalse("the advisor leaves its output flagged invalid");
     }
 
     /// <summary>The SPARQL blocks of the cookbook that run through the façade (the ones marked for the HTTP API are not read here).</summary>
