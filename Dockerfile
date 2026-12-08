@@ -1,14 +1,16 @@
 # Image digiwells/dwis.blackboard.mcp (specification 10.1, Appendix I): the DWIS Blackboard MCP server over stdio.
 # Build: docker build -t digiwells/dwis.blackboard.mcp:dev .
+# The release workflow passes the tag's version (--build-arg VERSION=1.0.0-alpha.1), so the assembly carries it.
 # Run against the lab-in-a-box on the same machine (the lab's network, the services by name):
 #   docker run -i --rm --network dwis-lab_default -e BLACKBOARD_URL=opc.tcp://realtime:48030 \
 #     -e DWIS_SEMANTIC_API=http://semantic:8080/api/v1 digiwells/dwis.blackboard.mcp:edge
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG VERSION=1.0.0-dev
 WORKDIR /source
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ src/
-RUN dotnet publish src/DWIS.DevKit.Mcp/DWIS.DevKit.Mcp.csproj -c Release -o /app
+RUN dotnet publish src/DWIS.DevKit.Mcp/DWIS.DevKit.Mcp.csproj -c Release -o /app -p:Version=${VERSION}
 
 # The plain runtime image: the server speaks MCP over its standard input and output and OPC UA to the Blackboard, no
 # HTTP server. ICU stays: the OPC Foundation stack under the C# client needs it. The client keeps its certificate

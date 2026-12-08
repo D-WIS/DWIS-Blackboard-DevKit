@@ -1,0 +1,17 @@
+{
+  "method": "RegisterQuery",
+  "what": "register a SPARQL query: the initial diff (what matches now) and the node id of the diff variable the client subscribes to",
+  "inputArgument": "Query",
+  "inputFile": "query.sparql",
+  "status": "Good",
+  "outputs": [
+    {
+      "name": "Initial query diff",
+      "value": "{\n  \u0022QueryID\u0022: \u0022QueryClient1_AD564A7B77F600E90012A840D7F57847BFC149B59B951961EEFF1C043F83AA90\u0022,\n  \u0022QueryResultID\u0022: \u0022ns=2;s=QueryDiff1_AD564A7B77F600E90012A840D7F57847BFC149B59B951961EEFF1C043F83AA90\u0022,\n  \u0022Added\u0022: [\n    {\n      \u0022Items\u0022: [\n        {\n          \u0022NameSpace\u0022: \u0022http://ddhub.no/CompatOld/Variables/\u0022,\n          \u0022ID\u0022: \u0022CompatOld.SPP\u0022\n        }\n      ],\n      \u0022Count\u0022: 1,\n      \u0022IsReadOnly\u0022: false\n    }\n  ],\n  \u0022Removed\u0022: []\n}"
+    },
+    {
+      "name": "QueryID",
+      "value": "ns=2;s=QueryClient1_AD564A7B77F600E90012A840D7F57847BFC149B59B951961EEFF1C043F83AA90"
+    }
+  ]
+}

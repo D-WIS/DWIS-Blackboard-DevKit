@@ -4,6 +4,11 @@
 .git/
 .github/
 tests/
+tools/
 lab/
 examples/
+vectors/
+docs/
+.claude-plugin/
 *.md
+!src/DWIS.DevKit.Mcp/README.md

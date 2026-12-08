@@ -1,0 +1,13 @@
+{
+  "method": "Update",
+  "what": "update a live manifest with a new version under the same name and provider: the variables the new version lacks go, the new ones come",
+  "inputArgument": "ManifestFile",
+  "inputFile": "update.manifest.json",
+  "status": "Good",
+  "outputs": [
+    {
+      "name": "InjectionResult",
+      "value": "{\n  \u0022Success\u0022: true,\n  \u0022InjectedVariableNamespace\u0022: null,\n  \u0022InjectedNodesNamespace\u0022: \u0022http://ddhub.no/CompatOld/\u0022,\n  \u0022ProvidedVariablesNamespace\u0022: \u0022http://ddhub.no/CompatOld/Variables/\u0022,\n  \u0022InjectedVariables\u0022: null,\n  \u0022InjectedNodes\u0022: [],\n  \u0022ProvidedVariables\u0022: [\n    {\n      \u0022ManifestItemID\u0022: \u0022SPP\u0022,\n      \u0022InjectedID\u0022: {\n        \u0022NameSpaceIndex\u0022: 5,\n        \u0022ID\u0022: \u0022CompatOld.SPP\u0022\n      }\n    },\n    {\n      \u0022ManifestItemID\u0022: \u0022WOB\u0022,\n      \u0022InjectedID\u0022: {\n        \u0022NameSpaceIndex\u0022: 5,\n        \u0022ID\u0022: \u0022CompatOld.WOB\u0022\n      }\n    },\n    {\n      \u0022ManifestItemID\u0022: \u0022ROP\u0022,\n      \u0022InjectedID\u0022: {\n        \u0022NameSpaceIndex\u0022: 5,\n        \u0022ID\u0022: \u0022CompatOld.ROP\u0022\n      }\n    }\n  ]\n}"
+    }
+  ]
+}

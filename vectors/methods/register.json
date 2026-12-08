@@ -1,0 +1,8 @@
+{
+  "method": "Register",
+  "what": "acquisition (the old server\u0027s data-acquisition files): not supported by the Rig Edition (R-BC-2)",
+  "inputArgument": "AcquisitionFile",
+  "inputFile": "acquisition.json",
+  "status": "BadNotSupported",
+  "outputs": []
+}

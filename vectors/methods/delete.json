@@ -1,0 +1,13 @@
+{
+  "method": "Delete",
+  "what": "delete a live manifest: its variables go; true when it was live",
+  "inputArgument": "ManifestFile",
+  "inputFile": "inject.manifest.json",
+  "status": "Good",
+  "outputs": [
+    {
+      "name": "Removed",
+      "value": true
+    }
+  ]
+}

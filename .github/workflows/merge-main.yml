@@ -8,11 +8,16 @@ permissions:
 concurrency:
   group: merge-main
   cancel-in-progress: false
+env:
+  PACKAGE_VERSION: 1.0.0-edge.${{ github.run_number }}
 jobs:
   build-and-push:
-    name: Build, test and push edge image
+    name: Build, test and push the edge image and the edge tool package
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write   # trusted publishing on nuget.org
     env:
       # Set in the organisation secret store; until they exist the image is built but not pushed.
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -63,3 +68,29 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
+
+      # The MCP server as a .NET tool package (decision D-84, M6.11), pushed as the library packages of the other
+      # repositories are: trusted publishing with the NUGET_USER secret, gated on the NUGET_PUSH variable; the package id
+      # needs its policy on nuget.org once. After the image: a refused push must not keep the edge image from Docker Hub.
+      - name: Pack the tool package
+        run: dotnet pack src/DWIS.DevKit.Mcp/DWIS.DevKit.Mcp.csproj -c Release --no-build -o artifacts/packages -p:PackageVersion="$PACKAGE_VERSION"
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-package
+          path: artifacts/packages/*.nupkg
+          if-no-files-found: error
+      - name: Authenticate to NuGet.org with trusted publishing
+        if: vars.NUGET_PUSH == 'true'
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      - name: Push the edge package
+        if: vars.NUGET_PUSH == 'true'
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          for p in artifacts/packages/*.nupkg; do
+            dotnet nuget push "$p" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+          done

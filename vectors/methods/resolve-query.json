@@ -1,0 +1,13 @@
+{
+  "method": "ResolveQuery",
+  "what": "run a SPARQL query once: the rows, every value split into its namespace and its id",
+  "inputArgument": "Query",
+  "inputFile": "query.sparql",
+  "status": "Good",
+  "outputs": [
+    {
+      "name": "QueryResolution",
+      "value": "{\n  \u0022VariablesHeader\u0022: [\n    \u0022?SIGNAL\u0022\n  ],\n  \u0022Results\u0022: [\n    {\n      \u0022Items\u0022: [\n        {\n          \u0022NameSpace\u0022: \u0022http://ddhub.no/CompatOld/Variables/\u0022,\n          \u0022ID\u0022: \u0022CompatOld.SPP\u0022\n        }\n      ],\n      \u0022Count\u0022: 1,\n      \u0022IsReadOnly\u0022: false\n    }\n  ],\n  \u0022Count\u0022: 1,\n  \u0022IsReadOnly\u0022: false\n}"
+    }
+  ]
+}

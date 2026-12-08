@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The recorder of the method vectors (M6.11, Appendix I.5): calls the nine methods of DDHubServer on a Blackboard
+       through a plain OPC UA session of the stack under the C# client, and writes what each answered as one JSON file
+       per method (vectors/methods/). The API page (docs/api.md) is generated from those files; the pull request
+       workflow runs the recorder against the lab-in-a-box and compares with the committed files, so that the page
+       cannot drift from what the Rig Edition answers. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>DWIS.DevKit.Vectors</AssemblyName>
+    <RootNamespace>DWIS.DevKit.Vectors</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <NoWarn>$(NoWarn);CS0618;CA1303;CA1848;CA2007</NoWarn> <!-- the stack's synchronous client API; a console tool: plain strings, no logger, no ConfigureAwait -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The OPC Foundation stack comes with the client package, the same version the MCP server runs. -->
+    <PackageReference Include="DWIS.Client.ReferenceImplementation.OPCFoundation" ExcludeAssets="contentFiles" />
+  </ItemGroup>
+
+</Project>

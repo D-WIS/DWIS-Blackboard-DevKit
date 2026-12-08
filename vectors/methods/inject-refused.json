@@ -1,0 +1,8 @@
+{
+  "method": "Inject",
+  "what": "inject a text that is not a manifest: refused",
+  "inputArgument": "ManifestFile",
+  "inputFile": "not-a-manifest.txt",
+  "status": "BadInvalidArgument",
+  "outputs": []
+}

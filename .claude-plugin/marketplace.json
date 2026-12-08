@@ -1,0 +1,17 @@
+{
+  "name": "dwis-blackboard-devkit",
+  "description": "The developer kit of the DWIS Blackboard Rig Edition: one plugin with the skills and the MCP server.",
+  "owner": {
+    "name": "D-WIS",
+    "url": "https://github.com/D-WIS"
+  },
+  "plugins": [
+    {
+      "name": "dwis-blackboard",
+      "source": "./",
+      "description": "The skills (dwis-manifest, dwis-query) and the MCP server (validate_manifest, inject_manifest, query, find_signals, vocabulary_search) of the DWIS Blackboard Rig Edition, the server run from its image against the lab-in-a-box by default.",
+      "category": "development",
+      "tags": ["dwis", "blackboard", "drilling", "opc-ua", "sparql"]
+    }
+  ]
+}

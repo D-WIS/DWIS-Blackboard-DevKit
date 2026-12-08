@@ -1,0 +1,13 @@
+{
+  "method": "UnregisterQuery",
+  "what": "unregister the query this session registered: true when it was released",
+  "inputArgument": "Query",
+  "inputFile": "query.sparql",
+  "status": "Good",
+  "outputs": [
+    {
+      "name": "Released",
+      "value": true
+    }
+  ]
+}
