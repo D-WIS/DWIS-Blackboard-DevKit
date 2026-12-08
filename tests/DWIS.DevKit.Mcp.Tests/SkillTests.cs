@@ -15,9 +15,10 @@ public sealed partial class SkillTests
     public static TheoryData<string> Skills => [.. Directory.GetDirectories(SkillsRoot).Select(d => Path.GetFileName(d)!)];
 
     [Fact]
-    public void The_two_skills_of_milestone_5_ship()
+    public void The_four_skills_ship()
     {
-        Directory.GetDirectories(SkillsRoot).Select(Path.GetFileName).Should().Contain(["dwis-manifest", "dwis-query"]);
+        // dwis-manifest and dwis-query from milestone 5, dwis-advisor-ready and dwis-client-implementation from M6.10.
+        Directory.GetDirectories(SkillsRoot).Select(Path.GetFileName).Should().Contain(["dwis-manifest", "dwis-query", "dwis-advisor-ready", "dwis-client-implementation"]);
     }
 
     [Theory]

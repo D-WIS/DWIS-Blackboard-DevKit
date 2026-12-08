@@ -89,6 +89,12 @@ jobs:
           DWIS_REALTIME_ENDPOINT: opc.tcp://127.0.0.1:48030
           DWIS_SEMANTIC_API: http://127.0.0.1:8080/api/v1
         run: dotnet test DWIS.Blackboard.DevKit.slnx -c Release --no-build --report-trx --results-directory TestResults/lab
+      - name: "The Python client example of dwis-client-implementation injects, queries, reads and watches through the lab (M6.10, Appendix I.4)"
+        run: |
+          python3 -m venv .venv-example && .venv-example/bin/python -m pip install -q -r examples/python-client/requirements.txt
+          .venv-example/bin/python -I examples/python-client/blackboard_client.py --endpoint opc.tcp://127.0.0.1:48030 --manifest examples/manifests/standpipe-pressure.manifest.json --watch-seconds 5 > TestResults/python-client.json
+          grep '"success": true' TestResults/python-client.json > /dev/null || { echo "the Python client did not inject the example manifest"; cat TestResults/python-client.json; exit 1; }
+          echo "the Python client example works against the lab"
       - name: The image answers tools/list against the lab, over stdio as an assistant runs it
         # Three protocol lines on its standard input (initialize, initialized, tools/list), the answer on its output.
         run: |
