@@ -60,11 +60,12 @@ jobs:
           ignore-unfixed: true
           exit-code: "1"
 
-      - name: Pull the images of the lab-in-a-box
-        # The edge tags pushed by the merge workflows of the Tests (Fuseki, the vocabulary), Semantic and RealTime
+      - name: Pull the images of the lab-in-a-box, and the conformance suite's for run_conformance (T-DEV-4)
+        # The edge tags pushed by the merge workflows of the Tests (Fuseki, the vocabulary, the conformance suite), Semantic and RealTime
         # repositories. Until the vocabulary image is on Docker Hub it is built from the Tests repository's main.
         run: |
           docker compose -f lab/compose.yaml pull fuseki semantic realtime
+          docker pull -q digiwells/dwis.blackboard.conformance:edge
           if ! docker compose -f lab/compose.yaml pull vocabulary; then
             echo "::notice::digiwells/dwis.blackboard.vocabulary:edge is not on Docker Hub; building it from DWIS-Blackboard-Tests main."
             git clone --depth 1 https://github.com/D-WIS/DWIS-Blackboard-Tests ../DWIS-Blackboard-Tests
@@ -83,7 +84,7 @@ jobs:
             | timeout 90 .tool/dwis-blackboard-mcp > tool-tools-list.json 2> tool.log || true
           grep '"validate_manifest"' tool-tools-list.json > /dev/null || { echo "the tool did not list validate_manifest"; cat tool-tools-list.json; cat tool.log; exit 1; }
           echo "the tool lists its tools"
-      - name: "T-DEV-1 to T-DEV-3: the server over stdio lists its tools, validates, injects and queries the example manifests through the lab, searches the vocabulary, answers the cookbook"
+      - name: "T-DEV-1 to T-DEV-4: the server over stdio lists its tools, validates, injects and queries the example manifests through the lab, searches the vocabulary, answers the cookbook, watches a registered query, writes and reads a value, runs the conformance suite from its image"
         env:
           DWIS_REALTIME_ENDPOINT: opc.tcp://127.0.0.1:48030
           DWIS_SEMANTIC_API: http://127.0.0.1:8080/api/v1
@@ -98,6 +99,16 @@ jobs:
             | timeout 90 docker run -i --rm --network dwis-lab_default -e BLACKBOARD_URL=opc.tcp://realtime:48030 -e DWIS_SEMANTIC_API=http://semantic:8080/api/v1 digiwells/dwis.blackboard.mcp:pr-${{ github.run_number }} > tools-list.json 2> image.log || true
           grep '"validate_manifest"' tools-list.json > /dev/null || { echo "the image did not list validate_manifest"; cat tools-list.json; cat image.log; exit 1; }
           echo "the image lists its tools"
+      - name: "The image runs the conformance suite it carries against the lab (run_conformance over stdio; M6.9)"
+        # The same three lines, the third a tools/call of run_conformance: the suite copied into the image runs there (no docker inside) against the lab by name.
+        run: |
+          (printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run_conformance","arguments":{}}}'; sleep 150) \
+            | timeout 240 docker run -i --rm --network dwis-lab_default -e BLACKBOARD_URL=opc.tcp://realtime:48030 -e DWIS_SEMANTIC_API=http://semantic:8080/api/v1 digiwells/dwis.blackboard.mcp:pr-${{ github.run_number }} > TestResults/image-conformance.json 2> image-conformance.log || true
+          grep -E 'compatible.{0,8}: *true' TestResults/image-conformance.json > /dev/null || { echo "the image did not report the lab compatible"; head -c 4000 TestResults/image-conformance.json; tail -40 image-conformance.log; exit 1; }
+          echo "the image ran the suite it carries: compatible"
       - name: Upload the test results
         if: always()
         uses: actions/upload-artifact@v7

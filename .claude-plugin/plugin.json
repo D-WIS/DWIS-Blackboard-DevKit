@@ -2,7 +2,7 @@
   "name": "dwis-blackboard",
   "displayName": "DWIS Blackboard",
   "version": "1.0.0-edge",
-  "description": "The DWIS Blackboard Rig Edition developer kit: the skills (writing and checking a manifest, finding signals and querying) and the MCP server that validates and injects manifests, queries the Blackboard and searches its vocabulary, against the lab-in-a-box by default.",
+  "description": "The DWIS Blackboard Rig Edition developer kit: the skills (writing and checking a manifest, finding signals and querying) and the MCP server that validates and injects manifests, queries the Blackboard and watches a registered query, reads and writes signal values, searches the vocabulary and runs the conformance suite, against the lab-in-a-box by default.",
   "author": {
     "name": "D-WIS",
     "url": "https://github.com/D-WIS"

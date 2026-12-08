@@ -18,6 +18,9 @@ Read [the query cookbook](references/query-cookbook.md) for the queries that cov
 |---|---|
 | "the standpipe pressure", "every pressure signal", "what does provider X publish" | `find_signals` with the prototype class, the quantity class, the equipment class or the provider; no SPARQL to write, the SPARQL it built comes back so you can adapt it |
 | anything else about the live descriptions | `query` with SPARQL `SELECT` (through OPC UA, what every application gets) |
+| "tell me when a signal appears or goes", what a manifest injection changes | `register_query` with the same `SELECT`, then `watch_query` with its id: the diffs (rows added, rows removed) as the Blackboard pushes them; `unregister` when done |
+| "what is the standpipe pressure now", is a value valid, how old is it | `read_values` with the node ids a query answered, or with the provider's name: the value, its type, its timestamps and its validity flag |
+| try a value in the lab | `write_values` with the node id `inject_manifest` answered: the value, its flag, its source timestamp; the lab only |
 | what a term means, which class or verb to use, the unit of a quantity | `vocabulary_search`; every answer carries the definition, the ancestors, the domain and range of a verb |
 | the vocabulary alone, or the graphs by name, or more than a few thousand rows | the semantic service's `POST /sparql` (the cookbook says how); `query` answers through the OPC UA façade with the same limits as the applications |
 
