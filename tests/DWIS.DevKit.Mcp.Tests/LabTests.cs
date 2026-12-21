@@ -116,6 +116,60 @@ public sealed class LabTests
     }
 
     [Fact]
+    public async Task T_DEV_4_a_query_with_ORDER_BY_watched_reports_every_row_in_the_new_order_when_only_the_order_changes()
+    {
+        await using var client = await ConnectAsync();
+
+        // Two data points with one signal each; the query sorts the points by their signal (decision D-92 of the design repository).
+        var provider = "DevKitT4o" + Guid.NewGuid().ToString("N")[..6];
+        var sparql = $"PREFIX ddhub: <http://ddhub.no/> SELECT ?point WHERE {{ ?point ddhub:HasDynamicValue ?signal . FILTER(CONTAINS(STR(?point), \"/{provider}/\")) }} ORDER BY ?signal";
+        var registered = await CallAsync(client, "register_query", new() { ["sparql"] = sparql });
+        registered.TryGetProperty("error", out var registrationError).Should().BeFalse(registrationError.ToString());
+        var queryId = registered.GetProperty("queryId").GetString()!;
+        registered.GetProperty("initial").TryGetProperty("ordered", out _).Should().BeFalse("an empty answer has no order to give");
+
+        // The manifest injected: both rows added, in the order of the answer, so no 'ordered' list.
+        var injected = await CallAsync(client, "inject_manifest", new() { ["manifest"] = OrderedManifest(provider, swapped: false) });
+        injected.TryGetProperty("error", out var injectionError).Should().BeFalse(injectionError.ToString());
+        var watched = await CallAsync(client, "watch_query", new() { ["queryId"] = queryId, ["waitSeconds"] = 30 });
+        watched.GetProperty("count").GetInt32().Should().BeGreaterThan(0, "the injection changes the query's answer");
+        var added = watched.GetProperty("diffs")[0];
+        added.GetProperty("added").EnumerateArray().Select(row => row[0].GetProperty("id").GetString()).Should().Equal(["P1", "P2"], "SPP sorts before WOB");
+        added.TryGetProperty("ordered", out _).Should().BeFalse("appending the added rows gives the order");
+
+        // The same manifest with the signals swapped: the same rows in the other order, and only the 'ordered' list says so.
+        var swapped = await CallAsync(client, "inject_manifest", new() { ["manifest"] = OrderedManifest(provider, swapped: true) });
+        swapped.TryGetProperty("error", out var swapError).Should().BeFalse(swapError.ToString());
+        var moved = await CallAsync(client, "watch_query", new() { ["queryId"] = queryId, ["waitSeconds"] = 30, ["unregister"] = true });
+        moved.GetProperty("count").GetInt32().Should().BeGreaterThan(0, "a change of order alone is a change for a query with ORDER BY");
+        var diff = moved.GetProperty("diffs")[0];
+        diff.GetProperty("added").GetArrayLength().Should().Be(0);
+        diff.GetProperty("removed").GetArrayLength().Should().Be(0);
+        diff.GetProperty("ordered").EnumerateArray().Select(row => row[0].GetProperty("id").GetString()).Should().Equal(["P2", "P1"], "P2 now carries SPP");
+        moved.GetProperty("released").GetBoolean().Should().BeTrue();
+    }
+
+    private static string OrderedManifest(string provider, bool swapped) => $$"""
+        {
+          "ManifestName": "DevKit order",
+          "Provider": { "Name": "{{provider}}", "Company": "D-WIS" },
+          "InjectionInformation": { "InjectedNodesNamespaceAlias": "nodes", "ProvidedVariablesNamespaceAlias": "pv", "InjectedVariablesNamespaceAlias": "variables" },
+          "ProvidedVariables": [
+            { "VariableID": "SPP", "DataType": "double", "Rank": 0, "InitialValue": "12.5" },
+            { "VariableID": "WOB", "DataType": "double", "Rank": 0, "InitialValue": "3" }
+          ],
+          "InjectedNodes": [
+            { "UniqueName": "P1", "BrowseName": "P1", "DisplayName": "P1", "TypeDictionaryURI": "DrillingDataPoint" },
+            { "UniqueName": "P2", "BrowseName": "P2", "DisplayName": "P2", "TypeDictionaryURI": "DrillingDataPoint" }
+          ],
+          "InjectedReferences": [
+            { "Subject": { "NameSpace": "nodes", "ID": "P1" }, "VerbURI": "http://ddhub.no/HasDynamicValue", "Object": { "NameSpace": "pv", "ID": "{{(swapped ? "WOB" : "SPP")}}" } },
+            { "Subject": { "NameSpace": "nodes", "ID": "P2" }, "VerbURI": "http://ddhub.no/HasDynamicValue", "Object": { "NameSpace": "pv", "ID": "{{(swapped ? "SPP" : "WOB")}}" } }
+          ]
+        }
+        """;
+
+    [Fact]
     public async Task T_DEV_4_a_query_registered_sees_the_manifest_injected_and_a_value_written_is_read_back_and_the_conformance_suite_reports()
     {
         await using var client = await ConnectAsync();

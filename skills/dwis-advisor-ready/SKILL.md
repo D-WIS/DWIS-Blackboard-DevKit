@@ -8,7 +8,7 @@ description: Make an advisor or any application Blackboard-ready, publishing or 
 An **advisor** is an application that reads rig signals, computes something (a recommendation, a derived
 value, a state) and publishes it. On the DWIS Blackboard it is a **consumer** of other providers' signals
 and a **provider** of its own. Both sides go through one OPC UA session with the real-time process, using
-the unchanged C# client `DWIS.Client.ReferenceImplementation.OPCFoundation` (2.2.56 on nuget.org): the
+the unchanged C# client `DWIS.Client.ReferenceImplementation.OPCFoundation` (2.2.58 on nuget.org): the
 Blackboard answers queries about what is live, and the live values are OPC UA variables.
 
 Read [the advisor lifecycle](references/advisor-lifecycle.md) for the eight steps and what each needs, and
@@ -56,7 +56,7 @@ publishes the mean of the standpipe pressures it receives, with its validity fla
   query to learn of inputs that appear or go while the application runs.
 - Do not poll the diff variable or the signals yourself: the client subscribes (`Subscribe`, `RegisterQuery`)
   and calls back; the data subscription's intervals are set with `ConfigureDataSubscription`.
-- The lab profile needs no credentials. The production profile (the client's credentials branch, not yet released; 2.2.56 and 2.2.57 connect anonymously) takes
+- The lab profile needs no credentials. The production profile (the client's credentials branch, not yet released; 2.2.56 to 2.2.58 connect anonymously) takes
   them from `BLACKBOARD_USER`, `BLACKBOARD_PASSWORD_FILE`, `BLACKBOARD_CERTIFICATE`, `BLACKBOARD_CERTIFICATE_KEY`
   and `BLACKBOARD_TRUST`; write the code so that nothing changes but the environment.
 - A CONFIG file of the DDBot toolkit (its `model-dwis-config` skill, [DWIS.DDBot-toolkit](https://github.com/D-WIS/DWIS.DDBot-toolkit))

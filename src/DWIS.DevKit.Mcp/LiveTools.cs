@@ -28,7 +28,7 @@ internal sealed class LiveTools
         [property: Description("The validity flag written with the value (the boolean node {id}_validitySignal): true by default; false marks the value as not to be trusted.")] bool? Valid = true,
         [property: Description("The source timestamp of the value, ISO 8601; now when left out.")] string? SourceTimestamp = null);
 
-    [McpServerTool(Name = "register_query"), Description("Registers a SPARQL SELECT query on the Blackboard for this session (the DDHubServer.RegisterQuery method, as an application does): the Blackboard keeps it and pushes a diff (rows added, rows removed) every time a manifest injected, updated or deleted changes its answer. Returns the query's id for watch_query, the node ids of the query and of its diff variable (what an application subscribes to), and the initial diff: the rows that match now, each value a node (its namespace and id) with its OPC UA node id. The same query text registered again returns the existing registration. Use query for a one-off answer, this plus watch_query to see what changes.")]
+    [McpServerTool(Name = "register_query"), Description("Registers a SPARQL SELECT query on the Blackboard for this session (the DDHubServer.RegisterQuery method, as an application does): the Blackboard keeps it and pushes a diff (rows added, rows removed; for a query with ORDER BY also the full new order of the rows when the order changed) every time a manifest injected, updated or deleted changes its answer. Returns the query's id for watch_query, the node ids of the query and of its diff variable (what an application subscribes to), and the initial diff: the rows that match now, each value a node (its namespace and id) with its OPC UA node id. The same query text registered again returns the existing registration. Use query for a one-off answer, this plus watch_query to see what changes.")]
     public static string RegisterQuery(
         Queries queries,
         [Description("The SPARQL SELECT text; the columns of every row follow its SELECT order.")] string sparql)
@@ -69,7 +69,7 @@ internal sealed class LiveTools
         }, BlackboardTools.Json);
     }
 
-    [McpServerTool(Name = "watch_query"), Description("The diffs the Blackboard pushed for a registered query since the last watch_query (or since register_query): each with the rows added and the rows removed. When none is waiting, waits up to waitSeconds for the first one and returns what arrived by then; an empty list means nothing changed. Returns the diffs in order and how many are still waiting. Set unregister to release the query on the Blackboard after this call.")]
+    [McpServerTool(Name = "watch_query"), Description("The diffs the Blackboard pushed for a registered query since the last watch_query (or since register_query): each with the rows added and the rows removed, and for a query with ORDER BY an 'ordered' list holding every row in the new order when the order changed (taking out the removed rows and appending the added ones would not give it): replace the rows with that list. When none is waiting, waits up to waitSeconds for the first one and returns what arrived by then; an empty list means nothing changed. Returns the diffs in order and how many are still waiting. Set unregister to release the query on the Blackboard after this call.")]
     public static async Task<string> WatchQuery(
         Queries queries,
         [Description("The query id register_query answered, for example q1.")] string queryId,
@@ -422,10 +422,24 @@ internal sealed class LiveTools
         };
     }
 
-    private static object Diff(QueryResultsDiff diff) => new
+    private static object Diff(QueryResultsDiff diff)
     {
-        queryId = diff.QueryID,
-        added = (diff.Added ?? []).Select(row => row.Items.Select(BlackboardTools.Node).ToArray()),
-        removed = (diff.Removed ?? []).Select(row => row.Items.Select(BlackboardTools.Node).ToArray()),
-    };
+        var shape = new Dictionary<string, object>
+        {
+            ["queryId"] = diff.QueryID,
+            ["added"] = Rows(diff.Added),
+            ["removed"] = Rows(diff.Removed),
+        };
+        if (diff.Ordered is not null)
+        {
+            // A query with ORDER BY whose rows moved (decision D-92 of the design repository, the old server's pull
+            // request 12): every row in the new order, to replace the rows kept so far. Left out otherwise, as the
+            // Blackboard leaves it out of the JSON.
+            shape["ordered"] = Rows(diff.Ordered);
+        }
+        return shape;
+    }
+
+    private static object[][] Rows(IEnumerable<QueryResultRow>? rows) =>
+        (rows ?? []).Select(row => row.Items.Select(BlackboardTools.Node).ToArray()).ToArray();
 }
