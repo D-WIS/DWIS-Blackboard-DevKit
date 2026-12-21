@@ -40,7 +40,8 @@ and maps each provided variable to its OPC UA node; the client remembers the map
 `RegisterQuery(sparql, callback)` registers the same query on the Blackboard for the session: the first
 answer is the initial diff (everything in `Added`), then the Blackboard pushes a diff whenever a manifest
 injected, updated or deleted changes the answer, and the client calls back with it. New signals in `Added`
-get subscribed; signals in `Removed` are gone. The query is the session's: `UnregisterQuery(sparql, callback)`
+get subscribed; signals in `Removed` are gone. For a query with `ORDER BY`, a diff whose `Ordered` is set
+(2.2.58) holds every row in the new order: `diff.ApplyTo(rows)` keeps a list right in every case. The query is the session's: `UnregisterQuery(sparql, callback)`
 releases it, and the end of the session does too.
 
 ## 5. Subscribe to the inputs

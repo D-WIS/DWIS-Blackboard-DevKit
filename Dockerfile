@@ -22,6 +22,10 @@ RUN dotnet publish src/DWIS.DevKit.Mcp/DWIS.DevKit.Mcp.csproj -c Release -o /app
 # HTTP server. ICU stays: the OPC Foundation stack under the C# client needs it. The client keeps its certificate
 # stores under the user's local data (/home/app/.local/share/dwis-blackboard-mcp).
 FROM mcr.microsoft.com/dotnet/runtime:10.0 AS runtime
+# The base image's Ubuntu packages brought up to date at build time, so that a fix Ubuntu published after the base
+# image was made is in: the scan (Trivy, CRITICAL and HIGH with a fix) blocks the merge and the release otherwise, as
+# it did on 9 and 10 December 2026 with CVE-2026-136270 in glibc (note 110 of the design repository).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 COPY --from=conformance /app /app/conformance

@@ -71,7 +71,7 @@ Environment variables say where the Blackboard is and how the conformance suite 
 | `DWIS_LAB_NETWORK` | `dwis-lab_default` | the Docker network the suite's container joins |
 | `DWIS_CONFORMANCE_ENDPOINT` | unset | the endpoint `run_conformance` checks when the call names none; else `BLACKBOARD_URL`, which through `docker` becomes `opc.tcp://realtime:48030` when it is this machine's localhost |
 
-The C# client loads its OPC UA application configuration from `config/Quickstarts.ReferenceClient.Config.xml` next to the server; the one shipped keeps the certificate stores under the user's local application data. With the lab profile no certificate or user is needed; a Blackboard in the production profile needs the client release the credentials branch of the client (decision D-75 of the design), not released yet; the published 2.2.56 and 2.2.57 connect anonymously.
+The C# client loads its OPC UA application configuration from `config/Quickstarts.ReferenceClient.Config.xml` next to the server; the one shipped keeps the certificate stores under the user's local application data. With the lab profile no certificate or user is needed; a Blackboard in the production profile needs the client release the credentials branch of the client (decision D-75 of the design), not released yet; the published 2.2.56 to 2.2.58 connect anonymously.
 
 ### Running it from an assistant
 

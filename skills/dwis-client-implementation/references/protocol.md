@@ -41,7 +41,7 @@ fields not). Property names are PascalCase.
 - `QueryResult`: `VariablesHeader` (the `SELECT` names, upper-cased as the old server did), `Results`: rows of
   `{ "Items": [ { "NameSpace": "<URI>", "ID": "<id>" } ... ], "Count": n, "IsReadOnly": false }`, the items in
   `SELECT` order. A literal is an item with an empty `NameSpace`.
-- `QueryResultsDiff`: `QueryID`, `QueryResultID` (the diff variable's node id), `Added` and `Removed`: rows as above.
+- `QueryResultsDiff`: `QueryID`, `QueryResultID` (the diff variable's node id), `Added` and `Removed`: rows as above; `Ordered`, present only for a query with `ORDER BY` when the order of its rows changed in a way that taking out `Removed` and appending `Added` would not give: every row in the new order, to replace the list (client 2.2.58 does; 2.2.56 ignores the field).
 - `ResourceFile`: the individuals the live manifests describe and the sentences between them (the API page shows one).
 
 ## Node ids and namespaces
@@ -74,7 +74,7 @@ provider (Appendix E.3), and answers `BadUserAccessDenied` otherwise (C-13).
 - **Production profile**: `SignAndEncrypt` only, policies `Basic256Sha256`, `Aes128_Sha256_RsaOaep` or
   `Aes256_Sha256_RsaPss`; a user name and password or a client certificate as the identity, never anonymous;
   the client presents its own application certificate (its application URI in it as a subject alternative
-  name) and trusts the deployment certificate the operator gives it. The C# client's credentials branch (not yet released; the published 2.2.56 and 2.2.57 are anonymous) takes these from
+  name) and trusts the deployment certificate the operator gives it. The C# client's credentials branch (not yet released; the published 2.2.56 to 2.2.58 are anonymous) takes these from
   `BLACKBOARD_SECURITY`, `BLACKBOARD_USER`, `BLACKBOARD_PASSWORD` or `BLACKBOARD_PASSWORD_FILE`,
   `BLACKBOARD_CERTIFICATE`, `BLACKBOARD_CERTIFICATE_KEY`, `BLACKBOARD_TRUST`; a client in another language
   should read the same names.
